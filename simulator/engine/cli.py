@@ -316,7 +316,7 @@ def cmd_submit(a):
     print(f"Validating environment for {t['ticket_id']}...")
     results = run_checks(t)
     ok = show_checks(results)
-    if missing:
+    if missing and not t.get("guided"):
         print(f"\n{Y}Report sections still empty:{X} " + ", ".join(missing))
         if not a.force:
             print("Fill them in incident-reports/ and submit again (or `lab submit --force`).")
