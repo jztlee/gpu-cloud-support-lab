@@ -216,7 +216,7 @@ def cmd_next(a):
     tid = f"INC-{p['counter']:04d}"
     began = now() - dt.timedelta(minutes=random.randint(6, 25))
     state = {"ticket_id": tid, "scenario": choice["id"], "data": {}, "hints": 0, "revealed": False,
-             "began_at": iso(began)}
+             "began_at": iso(began), "guided": bool(getattr(a, "guided", False))}
     print(f"{D}Preparing incident...{X}")
     choice["inject"](state["data"])
     state["data"]["started_at"] = iso(now())
@@ -230,6 +230,9 @@ def cmd_next(a):
     if not rp.exists():
         rp.write_text(report_template(state))
     print(ticket_text(state))
+    if state["guided"]:
+        print(f"\n{Y}GUIDED walkthrough{X}: Claude walks you through this one step by step (not scored). "
+              f"Afterwards run {B}lab redo{X} to solve the same scenario solo.")
     print(f"\nThe clock is running. Write your report in {B}incident-reports/{tid}.md{X}.")
     print("Commands: lab hint | lab verify | lab submit | lab reveal | lab status")
 
@@ -255,7 +258,7 @@ def cmd_status(a):
         sla = SLA[sc["severity"]]
         col = G if el < sla * 0.75 else (Y if el < sla else R)
         print(f"{t['ticket_id']}  {sc['customer']}  {sc['severity']}  elapsed {col}{el:.0f} min{X} / SLA {sla} min"
-              f"  hints used {t['hints']}/4{'  (REVEALED)' if t['revealed'] else ''}")
+              f"  hints used {t['hints']}/4{'  (REVEALED)' if t['revealed'] else ''}{'  (GUIDED)' if t.get('guided') else ''}")
     exp = STATE / "expires-at"
     if exp.exists():
         print(f"Environment expires {exp.read_text().strip()} UTC")
@@ -328,7 +331,7 @@ def cmd_submit(a):
     rec = {"ticket_id": t["ticket_id"], "scenario": t["scenario"], "category": sc["category"],
            "customer": sc["customer"], "severity": sc["severity"], "opened_at": t["opened_at"],
            "closed_at": iso(now()), "minutes": round(ttr, 1), "sla_minutes": SLA[sc["severity"]],
-           "resolved": ok, "hints": t["hints"], "revealed": t["revealed"],
+           "resolved": ok, "hints": t["hints"], "revealed": t["revealed"], "guided": t.get("guided", False),
            "auto": {"verification_15": 15 if ok else 0,
                     "report_sections_filled": f"{sum(filled.values())}/{len(filled)}"},
            "grade": None, "report": str(rp.relative_to(ROOT))}
@@ -386,11 +389,12 @@ def cmd_score(a):
         total = g.get("total", "-")
         print(f"{h['ticket_id']:9} {h['scenario'][:22]:22} {h['category'][:26]:26} {str(h.get('minutes', '-')):>5} "
               f"{str(h.get('sla_minutes', '-')):>4} {'yes' if h.get('resolved') else 'no':>4} {h['hints']:>5} {str(total):>6}"
-              f"{'  revealed' if h.get('revealed') else ''}{'  abandoned' if h.get('abandoned') else ''}")
+              f"{'  GUIDED' if h.get('guided') else ''}{'  revealed' if h.get('revealed') else ''}{'  abandoned' if h.get('abandoned') else ''}")
         cats.setdefault(h["category"], []).append(h)
     print("\nBy category:")
     for k_, v in cats.items():
-        print(f"  {k_:30} {sum(1 for x in v if x.get('resolved'))}/{len(v)} resolved")
+        solo = sum(1 for x in v if x.get('resolved') and not x.get('guided') and not x.get('revealed'))
+        print(f"  {k_:30} {sum(1 for x in v if x.get('resolved'))}/{len(v)} resolved, {solo} solo")
     untouched = sorted({s['category'] for s in SCENARIOS} - set(cats))
     if untouched:
         print("  Not yet practised: " + ", ".join(untouched))
@@ -407,6 +411,27 @@ def cmd_grade(a):
     h["grade"] = {**parts, "total": sum(parts.values()), "notes": a.notes or ""}
     save(p)
     print(f"Recorded {a.ticket}: {h['grade']['total']}/100")
+
+
+def cmd_guided(a):
+    """Mark the open incident as a guided walkthrough (not scored)."""
+    p = load()
+    t = need_current(p)
+    t["guided"] = True
+    save(p)
+    print(f"{t['ticket_id']} is now a GUIDED walkthrough (not scored). When done: lab submit, then lab redo.")
+
+
+def cmd_redo(a):
+    """Re-run the most recent scenario solo, as a fresh ticket."""
+    p = load()
+    if p["current"]:
+        sys.exit(f"{p['current']['ticket_id']} is still open. Submit it or `lab reset` first.")
+    if not p["history"]:
+        sys.exit("Nothing to redo yet.")
+    a.id, a.category, a.force, a.guided = p["history"][-1]["scenario"], None, False, False
+    print(f"{B}Solo attempt{X}: same scenario as {p['history'][-1]['ticket_id']}, fresh environment, no walkthrough.")
+    cmd_next(a)
 
 
 def cmd_list(a):
@@ -435,7 +460,10 @@ def main():
     n.add_argument("--id")
     n.add_argument("--category")
     n.add_argument("--force", action="store_true")
+    n.add_argument("--guided", action="store_true", help="Claude walks you through it (not scored)")
     n.set_defaults(f=cmd_next)
+    sp.add_parser("guided", help="mark the open incident as a guided walkthrough").set_defaults(f=cmd_guided)
+    sp.add_parser("redo", help="re-run the last scenario solo").set_defaults(f=cmd_redo)
     sp.add_parser("ticket").set_defaults(f=cmd_ticket)
     sp.add_parser("hint").set_defaults(f=cmd_hint)
     sp.add_parser("verify").set_defaults(f=cmd_verify)
