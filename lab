@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# GPU cloud support lab CLI. Usage: ./lab <command>   (./lab --help)
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+[ -f "$DIR/.lab-state/env" ] && source "$DIR/.lab-state/env"
+export AWS_PROFILE="${LAB_AWS_PROFILE:-platform-admin}" AWS_REGION="${LAB_AWS_REGION:-us-east-1}"
+exec python3 "$DIR/simulator/engine/cli.py" "$@"

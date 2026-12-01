@@ -1,0 +1,19 @@
+{
+  "hints": [
+    "Kubernetes Service / endpoint layer.",
+    "The backend pod is healthy; check whether the Service actually routes to it.",
+    "kubectl get endpointslices -n vector-research -l kubernetes.io/service-name=feature-store ; compare kubectl get svc feature-store -o yaml selector with kubectl get pods --show-labels",
+    "The Service selector now requires tier=cache; the pod is labeled tier=data. Zero endpoints."
+  ],
+  "root_cause": "Service selector changed to {app: feature-store, tier: cache}; pod has tier: data. Service has no endpoints; pipeline connections are refused.",
+  "remediation": [
+    "Fix the selector (or the pod labels) so they match.",
+    "Confirm endpoints and a successful pipeline run."
+  ],
+  "verification": "Endpoint present; feature store reachable; next pipeline run succeeds.",
+  "ownership": "Customer.",
+  "job_requirement": "Services, selectors, EndpointSlices, networking triage.",
+  "coreweave_mapping": "Customer owns Services on CKS. 'Your networking drops traffic' vs. their own Service config.",
+  "simulated_vs_real": "REAL.",
+  "interview_angle": "Pod healthy but Service had no endpoints \u2014 label/selector mismatch."
+}

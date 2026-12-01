@@ -1,0 +1,20 @@
+{
+  "hints": [
+    "Node management layer.",
+    "Look at the H100 nodes' scheduling status and the Pending pods' events. Before changing anything, check whether the nodes are actually healthy.",
+    "kubectl get nodes (look for SchedulingDisabled); kubectl describe node gpu-h100-node-01 | grep -i -A3 unschedulable",
+    "Both H100 nodes are still cordoned (spec.unschedulable=true) after the maintenance window; nobody uncordoned them."
+  ],
+  "root_cause": "Maintenance cordoned and drained both H100 nodes; the post-maintenance uncordon step was missed. Pods fail with 'node(s) were unschedulable'.",
+  "remediation": [
+    "Verify the nodes are healthy first (Ready, GPU health metrics normal, maintenance actually complete).",
+    "kubectl uncordon gpu-h100-node-01 gpu-h100-node-02",
+    "Confirm workers schedule; apologise and give a timeline; add 'uncordon + verify' to the maintenance runbook."
+  ],
+  "verification": "Trainer pods Running; nodes schedulable.",
+  "ownership": "Platform provider (operational miss in maintenance).",
+  "job_requirement": "Node lifecycle (cordon/drain/uncordon), maintenance communication, runbook improvement.",
+  "coreweave_mapping": "CoreWeave cordons nodes for triage/maintenance and replaces bad ones; support must tell 'cordoned for a reason' from 'forgot to uncordon' before acting.",
+  "simulated_vs_real": "Scheduling decisions, quotas, events and node objects are real Kubernetes behaviour; the GPU nodes and GPUs are simulated (KWOK), and no container executes on them.",
+  "interview_angle": "I checked node health before uncordoning \u2014 uncordoning a node that was cordoned for a real fault would push customer jobs onto bad hardware."
+}

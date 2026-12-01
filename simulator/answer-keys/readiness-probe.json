@@ -1,0 +1,20 @@
+{
+  "hints": [
+    "Service routing / pod readiness.",
+    "Pods are Running but receive no traffic. Check whether the Service has ready endpoints and why pods aren't Ready.",
+    "kubectl get endpointslices -n meridian-intelligence -l kubernetes.io/service-name=inference-api ; kubectl describe pod <pod> (Readiness probe failed)",
+    "The readiness probe path changed to /ready, but the app serves /readyz (404). No pod ever becomes Ready, so the Service has zero endpoints."
+  ],
+  "root_cause": "Release changed readinessProbe path to /ready; app exposes /readyz. Probe gets 404, pods never Ready, Service has no endpoints -> every request fails.",
+  "remediation": [
+    "Fix probe path to /readyz in the deployment.",
+    "Verify endpoints populate and probe requests succeed.",
+    "Recommend smoke tests in CI that hit the probe endpoints."
+  ],
+  "verification": "EndpointSlice shows 2 ready endpoints; API answers.",
+  "ownership": "Customer (deployment config).",
+  "job_requirement": "Probes, Services/EndpointSlices, outage triage (logs look healthy != serving).",
+  "coreweave_mapping": "Customer-owned Services/workloads on CKS. Senior signal: proving 'Running' and 'logs healthy' are not 'serving'.",
+  "simulated_vs_real": "REAL.",
+  "interview_angle": "Logs looked healthy and pods were Running, but the Service had zero endpoints \u2014 the readiness probe hit a non-existent path."
+}

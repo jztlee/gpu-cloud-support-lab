@@ -1,0 +1,20 @@
+{
+  "hints": [
+    "Application/workload layer.",
+    "Look at the failing new pod's previous container logs and what changed between revisions.",
+    "kubectl logs -n meridian-intelligence <new-pod> --previous ; kubectl get cm inference-config -n meridian-intelligence -o yaml ; kubectl exec <healthy-pod> -- ls /models",
+    "MODEL_PATH now points to /models/sentiment-v4.json, which is not in the model-artifacts volume. The app exits on startup."
+  ],
+  "root_cause": "Config change set MODEL_PATH=/models/sentiment-v4.json, but only sentiment-v3.json is shipped. Container exits 1 'model artifact not found' -> CrashLoopBackOff. maxUnavailable=1 left one old pod serving at half capacity.",
+  "remediation": [
+    "Roll back config to v3 (or ship the v4 artifact): kubectl edit cm inference-config.",
+    "Roll the deployment so pods pick up env (kubectl rollout restart deploy/inference-api).",
+    "Recommend config + artifact versioned together and a pre-deploy check."
+  ],
+  "verification": "2/2 replicas updated and Ready; predictions succeed.",
+  "ownership": "Customer (application configuration).",
+  "job_requirement": "Pod lifecycle, logs, config management, rollout strategy reasoning.",
+  "coreweave_mapping": "CoreWeave's shared responsibility: workloads/images/app config are the customer's. Support still helps diagnose and explains why capacity halved (rollout strategy).",
+  "simulated_vs_real": "REAL: pods, crash loops, logs, Service traffic.",
+  "interview_angle": "I used --previous logs on a crash-looping pod, tied it to a config/artifact mismatch, and explained why the rolling update left them at half capacity instead of a full outage."
+}

@@ -1,0 +1,20 @@
+{
+  "hints": [
+    "Scheduling layer: something about the GPU nodes repels these pods.",
+    "Compare the taints on the H100 nodes with the tolerations in the new pod spec; diff against what worked before the chart upgrade.",
+    "kubectl get node gpu-h100-node-01 -o jsonpath='{.spec.taints}'; kubectl get pod <pending> -n atlas-ai -o jsonpath='{.spec.tolerations}'",
+    "Chart 2.4.0 dropped the nvidia.com/gpu:NoSchedule toleration. GPU nodes carry that taint so only GPU workloads land there."
+  ],
+  "root_cause": "The Helm chart upgrade removed the toleration for taint nvidia.com/gpu=present:NoSchedule. Pods now fail with 'node(s) had untolerated taint {nvidia.com/gpu: present}'. Nodes are healthy.",
+  "remediation": [
+    "Restore the toleration {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule} in the chart/deployment.",
+    "Do NOT remove the taint from the nodes: it protects GPU capacity from non-GPU pods for every workload.",
+    "Recommend a CI check / helm diff on scheduling fields."
+  ],
+  "verification": "Trainer pods Running on H100 nodes; taints unchanged.",
+  "ownership": "Customer configuration (their chart regression).",
+  "job_requirement": "Taints & tolerations, change correlation, risk assessment of remediation (removing taints is risky).",
+  "coreweave_mapping": "CoreWeave's Pending article covers 'had untolerated taint' and warns not to tolerate CoreWeave triage/maintenance taints. Here the taint is a normal GPU taint; the customer must tolerate it.",
+  "simulated_vs_real": "Scheduling decisions, quotas, events and node objects are real Kubernetes behaviour; the GPU nodes and GPUs are simulated (KWOK), and no container executes on them.",
+  "interview_angle": "I correlated the failure with the customer's chart upgrade, proved the nodes were healthy, and chose fixing the toleration over removing a protective node taint."
+}

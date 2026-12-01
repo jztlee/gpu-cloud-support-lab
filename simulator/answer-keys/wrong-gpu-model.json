@@ -1,0 +1,19 @@
+{
+  "hints": [
+    "Scheduling layer: how the pod chooses nodes.",
+    "Compare the pod's placement constraints with the labels that actually exist on GPU nodes.",
+    "kubectl describe pod <pending> -n atlas-ai; kubectl get nodes --show-labels | grep gpu.product (or -L nvidia.com/gpu.product)",
+    "The nodeSelector asks for nvidia.com/gpu.product=NVIDIA-H100-SXM5-80GB, a label value from their old provider. Nodes here are labeled NVIDIA-H100-80GB-HBM3."
+  ],
+  "root_cause": "Migrated manifest uses nodeSelector nvidia.com/gpu.product=NVIDIA-H100-SXM5-80GB; no node has that value (ours: NVIDIA-H100-80GB-HBM3), so every pod fails 'didn't match Pod's node affinity/selector'.",
+  "remediation": [
+    "Correct the nodeSelector to the platform's real label value (or select on node.kubernetes.io/instance-type).",
+    "Recommend the customer select on documented, stable labels rather than copying vendor-specific ones."
+  ],
+  "verification": "Trainer pods Running on gpu-h100-node-*; `lab verify` passes.",
+  "ownership": "Customer configuration.",
+  "job_requirement": "Kubernetes scheduling, node labels, customer migration support, knowledge-base material.",
+  "coreweave_mapping": "CoreWeave docs explicitly warn about deprecated/incorrect selectors (e.g. use node.kubernetes.io/instance-type instead of node.coreweave.cloud/class). Same class of issue.",
+  "simulated_vs_real": "Scheduling decisions, quotas, events and node objects are real Kubernetes behaviour; the GPU nodes and GPUs are simulated (KWOK), and no container executes on them.",
+  "interview_angle": "Classic migration issue: I compared the selector to real node labels, found the provider-specific value, and recommended selecting on documented labels."
+}

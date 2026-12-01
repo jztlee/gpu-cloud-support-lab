@@ -1,0 +1,137 @@
+# ============================================================================
+# Customer C — Vector Research (ML data pipelines, REAL)
+#   * feature-store : Redis on an EBS PVC
+#   * etl-pipeline  : CronJob (every 2 min) using ServiceAccount pipeline-runner
+# ============================================================================
+apiVersion: v1
+kind: ResourceQuota
+metadata: {name: vector-quota, namespace: vector-research}
+spec:
+  hard: {requests.cpu: "2", requests.memory: 2Gi, persistentvolumeclaims: "3", requests.storage: 10Gi, count/jobs.batch: "20"}
+---
+apiVersion: v1
+kind: LimitRange
+metadata: {name: vector-defaults, namespace: vector-research}
+spec:
+  limits:
+    - type: Container
+      default: {cpu: 200m, memory: 128Mi}
+      defaultRequest: {cpu: 20m, memory: 32Mi}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: feature-store-data, namespace: vector-research}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 2Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: feature-store
+  namespace: vector-research
+  labels: {app: feature-store}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: feature-store}}
+  template:
+    metadata:
+      labels: {app: feature-store, tier: data}
+    spec:
+      nodeSelector: {lab.gpu-cloud/node-kind: real-cpu-worker}
+      containers:
+        - name: redis
+          image: public.ecr.aws/docker/library/redis:7-alpine
+          args: ["--appendonly", "yes", "--save", "60", "1"]
+          ports: [{name: redis, containerPort: 6379}]
+          readinessProbe:
+            exec: {command: ["redis-cli", "ping"]}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 20m, memory: 64Mi}
+            limits: {cpu: 200m, memory: 128Mi}
+          volumeMounts: [{name: data, mountPath: /data}]
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: feature-store-data}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: feature-store, namespace: vector-research, labels: {app: feature-store}}
+spec:
+  selector: {app: feature-store}
+  ports: [{name: redis, port: 6379, targetPort: redis}]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: pipeline-config, namespace: vector-research}
+data:
+  featureStoreHost: feature-store.vector-research.svc.cluster.local
+  featureStorePort: "6379"
+  batchSize: "200"
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: pipeline-runner, namespace: vector-research}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: pipeline-config-reader, namespace: vector-research}
+rules:
+  - apiGroups: [""]
+    resources: [configmaps]
+    resourceNames: [pipeline-config]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: pipeline-runner-config, namespace: vector-research}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: pipeline-config-reader}
+subjects: [{kind: ServiceAccount, name: pipeline-runner, namespace: vector-research}]
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: etl-pipeline, namespace: vector-research, labels: {app: etl-pipeline}}
+spec:
+  schedule: "*/2 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 240
+      template:
+        metadata:
+          labels: {app: etl-pipeline}
+        spec:
+          serviceAccountName: pipeline-runner
+          restartPolicy: Never
+          nodeSelector: {lab.gpu-cloud/node-kind: real-cpu-worker}
+          containers:
+            - name: etl
+              image: public.ecr.aws/docker/library/python:3.12-slim
+              command: ["python", "-u", "/app/etl_pipeline.py"]
+              volumeMounts:
+                - {name: code, mountPath: /app}
+                - {name: scratch, mountPath: /scratch}
+              resources:
+                requests: {cpu: 20m, memory: 32Mi}
+                limits: {cpu: 200m, memory: 96Mi}
+          volumes:
+            - {name: code, configMap: {name: etl-code}}
+            - {name: scratch, emptyDir: {}}
+---
+# Isolation: only the pipeline (and the lab probe) may talk to the feature store.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: feature-store-ingress, namespace: vector-research}
+spec:
+  podSelector: {matchLabels: {app: feature-store}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {app: etl-pipeline}}
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: lab-system}}
+      ports: [{port: 6379, protocol: TCP}]

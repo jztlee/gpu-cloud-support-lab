@@ -1,0 +1,20 @@
+# Terraform state & secrets — never commit
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+terraform.tfvars
+*.auto.tfvars
+.terraform.lock.hcl.bak
+# kubeconfig / credentials
+kubeconfig*
+*.kubeconfig
+.env
+*.pem
+# lab runtime state (learner progress, generated tickets)
+.lab-state/
+__pycache__/
+*.pyc
+.DS_Store
+**/.build/

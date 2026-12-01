@@ -1,0 +1,22 @@
+{
+  "hints": [
+    "GPU hardware health on a specific node (observability first).",
+    "Use the GPU metrics/alerts to locate which node and GPU are unhealthy, and which customer pods sit on it.",
+    "Grafana 'GPU health / last XID' panel or Prometheus: DCGM_FI_DEV_XID_ERRORS > 0 ; kubectl get pods -n atlas-ai -o wide",
+    "GPU 5 on one H100 node reports XID 79 ('GPU has fallen off the bus') and is unhealthy; the other GPUs used by that worker are stalled waiting on it. The node must be fenced and the workload moved."
+  ],
+  "root_cause": "A GPU on one H100 node hit XID 79 (fallen off the bus). The training worker on that node stalls on collective ops (NCCL), slowing the whole job. Pods look Running because Kubernetes doesn't know the GPU is broken.",
+  "remediation": [
+    "Confirm via metrics: XID 79 + health=0 on <node> gpu 5; other GPUs on that node idle-ish.",
+    "Fence the node: kubectl cordon <node> (consider a NoSchedule taint with a reason).",
+    "Move the workload: kubectl drain <node> --ignore-daemonsets --delete-emptydir-data or delete the affected worker pod \u2014 warn the customer first: the run restarts from last checkpoint.",
+    "Confirm the worker reschedules on healthy H100 capacity.",
+    "Escalate to hardware/platform team for node replacement/RMA with evidence (node, GPU index, XID, time)."
+  ],
+  "verification": "Node cordoned/tainted, no Atlas pods on it, all trainers Running elsewhere. (Fault stays until hardware is replaced \u2014 expected.)",
+  "ownership": "Platform provider (hardware). Escalation required.",
+  "job_requirement": "Observability (Grafana/Prometheus), GPU health, node lifecycle, escalation with evidence, customer comms about checkpoint restart.",
+  "coreweave_mapping": "CoreWeave detects GPU faults, cordons nodes and replaces hardware; customers are told to checkpoint. This is that workflow from the support side.",
+  "simulated_vs_real": "Metrics are synthetic (dcgm-exporter-sim). Cordon/drain/rescheduling is real Kubernetes behaviour; no real GPU failed.",
+  "interview_angle": "Pods all said Running, so I went to GPU metrics, found an XID 79 on one GPU, fenced the node, moved the worker after warning about a checkpoint restart, and escalated with evidence."
+}

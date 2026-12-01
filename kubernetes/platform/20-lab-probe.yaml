@@ -1,0 +1,23 @@
+# lab-probe: the "synthetic customer" the lab validators use to test customer-facing
+# functionality from inside the cluster (like a support engineer's canary).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lab-probe
+  namespace: lab-system
+  labels: {app: lab-probe}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: lab-probe}}
+  template:
+    metadata:
+      labels: {app: lab-probe}
+    spec:
+      nodeSelector: {lab.gpu-cloud/node-kind: real-cpu-worker}
+      containers:
+        - name: probe
+          image: public.ecr.aws/docker/library/busybox:1.36
+          command: ["sh", "-c", "sleep 2147483647"]
+          resources:
+            requests: {cpu: 5m, memory: 8Mi}
+            limits: {cpu: 50m, memory: 32Mi}

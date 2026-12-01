@@ -1,0 +1,22 @@
+{
+  "hints": [
+    "Kubernetes scheduling layer: why the scheduler can't place a pod, not the GPU hardware.",
+    "Look at the scheduler's own explanation on the Pending pod, then compare total requested H100 GPUs against what H100 nodes advertise. Ask what the Grafana 'free GPUs' panel actually counts.",
+    "kubectl describe pod <pending-pod> -n atlas-ai (read FailedScheduling), and kubectl get nodes -L nvidia.com/gpu.product -o custom-columns=NAME:.metadata.name,GPU:.status.allocatable.nvidia\\.com/gpu",
+    "5 workers x 4 H100 = 20 GPUs requested, but the H100 pool only has 16 (2 nodes x 8). The 14 'free' GPUs on the dashboard are A100s, which the H100 nodeSelector excludes. The scheduler is correct."
+  ],
+  "root_cause": "Customer scaled llm-pretrain-workers to 5 replicas x 4 H100 = 20 GPUs. The H100 pool advertises 16. The fifth worker can never fit (Insufficient nvidia.com/gpu on H100 nodes; A100 nodes rejected by node selector). The dashboard's free-GPU panel counts A100s and ignores selectors.",
+  "remediation": [
+    "Explain capacity math to the customer: 16 H100 available to them, 20 requested.",
+    "Customer option A: scale back to 4 workers (kubectl scale deploy llm-pretrain-workers -n atlas-ai --replicas=4) and adjust torchrun --nnodes.",
+    "Customer option B: request more H100 capacity (node pool scale-up / capacity reservation) through their account team.",
+    "Do NOT point the job at A100s silently: different GPU model changes performance and memory characteristics.",
+    "Lab acceptance: every replica of the deployment running."
+  ],
+  "verification": "All trainer replicas Running, no Pending pods; `lab verify` passes.",
+  "ownership": "Customer configuration (capacity planning). Not a platform fault. Possible sales/capacity follow-up.",
+  "job_requirement": "Complex troubleshooting; HPC/GPU scheduling; customer communication (explaining 'dashboard says free').",
+  "coreweave_mapping": "Mirrors CoreWeave's 'Why is my pod stuck in Pending' article: Insufficient nvidia.com/gpu, scheduling reserves by requests, and 'Grafana shows free GPUs but pod Pending \u2014 trust the scheduler'.",
+  "simulated_vs_real": "Scheduling decisions, quotas, events and node objects are real Kubernetes behaviour; the GPU nodes and GPUs are simulated (KWOK), and no container executes on them.",
+  "interview_angle": "I used the scheduler's FailedScheduling event as the source of truth over a dashboard, did the capacity math per GPU model, and explained the trade-offs to the customer instead of just 'fixing' it."
+}

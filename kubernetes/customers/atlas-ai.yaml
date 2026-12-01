@@ -1,0 +1,120 @@
+# ============================================================================
+# Customer A — Atlas AI (large-model training)
+#   * llm-pretrain-workers : SIMULATED distributed training (2 workers x 4 H100) on KWOK nodes
+#   * eval-harness         : SIMULATED evaluation job (1 x 2 A100) on KWOK nodes
+#   * checkpoint-sync      : REAL pod on a real worker writing checkpoints to an EBS PVC
+# ============================================================================
+apiVersion: v1
+kind: ResourceQuota
+metadata: {name: atlas-compute-quota, namespace: atlas-ai}
+spec:
+  hard:
+    requests.nvidia.com/gpu: "24"
+    requests.cpu: "96"
+    requests.memory: 400Gi
+    limits.cpu: "200"
+    limits.memory: 800Gi
+    persistentvolumeclaims: "4"
+    requests.storage: 20Gi
+---
+apiVersion: v1
+kind: LimitRange
+metadata: {name: atlas-defaults, namespace: atlas-ai}
+spec:
+  limits:
+    - type: Container
+      default: {cpu: 500m, memory: 256Mi}
+      defaultRequest: {cpu: 50m, memory: 64Mi}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llm-pretrain-workers
+  namespace: atlas-ai
+  labels: {app: llm-pretrain, lab.gpu-cloud/simulated: "true"}
+  annotations:
+    lab.gpu-cloud/note: "SIMULATED training workers. Pods run on KWOK nodes; no container actually executes."
+spec:
+  replicas: 2
+  strategy: {type: Recreate}   # all-or-nothing gang: training restarts from checkpoint
+  selector: {matchLabels: {app: llm-pretrain}}
+  template:
+    metadata:
+      labels: {app: llm-pretrain, role: worker, lab.gpu-cloud/simulated: "true"}
+    spec:
+      nodeSelector:
+        nvidia.com/gpu.product: NVIDIA-H100-80GB-HBM3
+      tolerations:
+        - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
+        - {key: lab.gpu-cloud/simulated, operator: Exists, effect: NoSchedule}
+      containers:
+        - name: trainer
+          image: nvcr.io/nvidia/pytorch:24.10-py3   # never pulled: KWOK fakes the pod
+          command: ["torchrun", "--nnodes=2", "--nproc-per-node=4", "train.py", "--model=atlas-7b"]
+          resources:
+            requests: {cpu: "16", memory: 64Gi, nvidia.com/gpu: "4"}
+            limits: {cpu: "32", memory: 128Gi, nvidia.com/gpu: "4"}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: eval-harness
+  namespace: atlas-ai
+  labels: {app: eval-harness, lab.gpu-cloud/simulated: "true"}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: eval-harness}}
+  template:
+    metadata:
+      labels: {app: eval-harness, lab.gpu-cloud/simulated: "true"}
+    spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - {key: lab.gpu-cloud/gpu-family, operator: In, values: [A100]}
+      tolerations:
+        - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
+        - {key: lab.gpu-cloud/simulated, operator: Exists, effect: NoSchedule}
+      containers:
+        - name: eval
+          image: nvcr.io/nvidia/pytorch:24.10-py3
+          command: ["python", "eval.py", "--suite=mmlu"]
+          resources:
+            requests: {cpu: "4", memory: 32Gi, nvidia.com/gpu: "2"}
+            limits: {cpu: "8", memory: 64Gi, nvidia.com/gpu: "2"}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: checkpoints, namespace: atlas-ai}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 2Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: checkpoint-sync
+  namespace: atlas-ai
+  labels: {app: checkpoint-sync}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: checkpoint-sync}}
+  template:
+    metadata:
+      labels: {app: checkpoint-sync}
+    spec:
+      nodeSelector: {lab.gpu-cloud/node-kind: real-cpu-worker}
+      containers:
+        - name: sync
+          image: public.ecr.aws/docker/library/busybox:1.36
+          command: ["sh", "-c", "while true; do d=/checkpoints/step-$(date +%s); echo \"atlas-7b checkpoint $(date -u)\" > $d.ckpt; ls -1t /checkpoints/*.ckpt | tail -n +21 | xargs -r rm -f; echo \"$(date -u) saved $d.ckpt\"; sleep 60; done"]
+          volumeMounts: [{name: ckpt, mountPath: /checkpoints}]
+          resources:
+            requests: {cpu: 5m, memory: 16Mi}
+            limits: {cpu: 50m, memory: 32Mi}
+      volumes:
+        - name: ckpt
+          persistentVolumeClaim: {claimName: checkpoints}

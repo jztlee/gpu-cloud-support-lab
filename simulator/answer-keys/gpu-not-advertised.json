@@ -1,0 +1,22 @@
+{
+  "hints": [
+    "GPU device management on the nodes: the scheduler sees no GPUs to give.",
+    "Check what each GPU node advertises as allocatable nvidia.com/gpu, then look at the component responsible for advertising GPUs (the device plugin) and its logs.",
+    "kubectl get nodes -o custom-columns=NAME:.metadata.name,GPU:.status.allocatable.nvidia\\.com/gpu ; kubectl get pods -n gpu-sim ; kubectl logs -n gpu-sim deploy/nvidia-device-plugin-sim --previous",
+    "The device plugin is crash-looping: 'Failed to initialize NVML: Driver/library version mismatch'. The pinned user-space NVML library (580.x) does not match the kernel driver (570.x), so no GPUs are registered and allocatable drops to 0."
+  ],
+  "root_cause": "nvidia-driver-config was changed so the NVML user-space library (580.65.06) no longer matches the kernel driver (570.172.08). The device plugin fails NVML init and crash-loops; with no plugin registered, nodes advertise 0 nvidia.com/gpu. Already-running pods keep their GPUs; new ones are Pending.",
+  "remediation": [
+    "Confirm scope: all GPU nodes at 0 allocatable; existing eval pod unaffected (allocation already made).",
+    "Restore matching versions in gpu-sim/nvidia-driver-config (nvmlLibraryVersion back to 570.172.08) \u2014 in real life: roll back the driver/library pin or reboot nodes onto a consistent image.",
+    "Restart the device plugin so it re-reads config (kubectl rollout restart deploy/nvidia-device-plugin-sim -n gpu-sim); env from ConfigMaps is only read at container start.",
+    "Confirm allocatable returns to 8 per node and trainer pods schedule.",
+    "Customer comms: platform-side device management incident; give RCA and prevention."
+  ],
+  "verification": "Device plugin Running with 'NVML initialized successfully'; every GPU node allocatable=8; trainers Running.",
+  "ownership": "Platform provider (driver/device management). On CoreWeave the GPU Operator and drivers are CoreWeave-managed; customer-chosen driver pin per node pool could make it shared \u2014 clarify who changed the pin.",
+  "job_requirement": "GPU infrastructure (device plugin, drivers, CUDA/NVML compatibility), node management, escalation.",
+  "coreweave_mapping": "CoreWeave manages the NVIDIA GPU Operator and drivers (customers must not install it). A driver/library mismatch would be a CoreWeave-side incident unless caused by a customer's pinned driver version.",
+  "simulated_vs_real": "Node status, allocatable resources and pod scheduling are real; NVML, drivers and GPUs are simulated by a small Python 'device plugin' that reproduces the real error message.",
+  "interview_angle": "I traced 'Insufficient nvidia.com/gpu' on idle nodes back to allocatable=0, then to a crash-looping device plugin with an NVML driver/library mismatch \u2014 and noted that running pods were unaffected, which bounded the blast radius."
+}

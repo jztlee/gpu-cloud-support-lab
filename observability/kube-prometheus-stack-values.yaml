@@ -1,0 +1,62 @@
+# Slim kube-prometheus-stack for a 2 x t3.large lab. Nothing is exposed outside the
+# cluster: Grafana/Prometheus are ClusterIP and reached with `kubectl port-forward`.
+fullnameOverride: kps
+crds:
+  enabled: true
+defaultRules:
+  create: true
+  rules:
+    etcd: false
+    kubeControllerManager: false
+    kubeSchedulerAlerting: false
+    kubeSchedulerRecording: false
+    kubeProxy: false
+kubeControllerManager: {enabled: false}   # managed control plane: not scrapeable on EKS
+kubeScheduler: {enabled: false}
+kubeEtcd: {enabled: false}
+kubeProxy: {enabled: false}
+alertmanager:
+  enabled: true
+  alertmanagerSpec:
+    resources: {requests: {cpu: 5m, memory: 32Mi}, limits: {memory: 64Mi}}
+prometheus:
+  prometheusSpec:
+    retention: 2d
+    scrapeInterval: 30s
+    evaluationInterval: 30s
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    serviceMonitorNamespaceSelector: {}
+    ruleNamespaceSelector: {}
+    nodeSelector: {lab.gpu-cloud/node-kind: real-cpu-worker}
+    resources: {requests: {cpu: 100m, memory: 512Mi}, limits: {memory: 1Gi}}
+grafana:
+  adminUser: admin
+  admin:
+    existingSecret: grafana-admin       # created by deploy-platform.sh with a random password
+    userKey: admin-user
+    passwordKey: admin-password
+  service: {type: ClusterIP}
+  nodeSelector: {lab.gpu-cloud/node-kind: real-cpu-worker}
+  resources: {requests: {cpu: 20m, memory: 128Mi}, limits: {memory: 256Mi}}
+  sidecar:
+    dashboards: {enabled: true, label: grafana_dashboard, searchNamespace: ALL}
+  grafana.ini:
+    analytics: {check_for_updates: false, reporting_enabled: false}
+    auth.anonymous: {enabled: false}
+kube-state-metrics:
+  nodeSelector: {lab.gpu-cloud/node-kind: real-cpu-worker}
+  resources: {requests: {cpu: 10m, memory: 48Mi}, limits: {memory: 128Mi}}
+prometheus-node-exporter:
+  # only real machines have an OS to export; keep it off the simulated GPU nodes
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - {key: lab.gpu-cloud/node-kind, operator: In, values: [real-cpu-worker]}
+  resources: {requests: {cpu: 10m, memory: 24Mi}, limits: {memory: 64Mi}}
+prometheusOperator:
+  nodeSelector: {lab.gpu-cloud/node-kind: real-cpu-worker}
+  resources: {requests: {cpu: 10m, memory: 64Mi}, limits: {memory: 128Mi}}

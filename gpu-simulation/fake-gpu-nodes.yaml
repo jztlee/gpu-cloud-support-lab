@@ -1,0 +1,162 @@
+# SIMULATED GPU NODES (KWOK). These Node objects exist only in the API server.
+# No kubelet, no OS, no GPUs: KWOK fakes node heartbeats and marks pods bound to
+# them as Running. They are for scheduler-level exercises ONLY (requests, quotas,
+# selectors, affinity, taints, cordon/drain). Containers never execute here.
+# GPU capacity (nvidia.com/gpu) is advertised by nvidia-device-plugin-sim, which
+# plays the role the NVIDIA device plugin / GPU Operator plays on a real node.
+---
+apiVersion: v1
+kind: Node
+metadata:
+  name: gpu-h100-node-01
+  annotations:
+    kwok.x-k8s.io/node: fake
+    node.alpha.kubernetes.io/ttl: "0"
+  labels:
+    type: kwok
+    kubernetes.io/hostname: gpu-h100-node-01
+    kubernetes.io/os: linux
+    kubernetes.io/arch: amd64
+    kubernetes.io/role: gpu
+    node.kubernetes.io/instance-type: sim-8xh100-80gb
+    topology.kubernetes.io/zone: us-east-1a
+    lab.gpu-cloud/node-kind: simulated-gpu
+    lab.gpu-cloud/gpu-family: H100
+    nvidia.com/gpu.present: "true"
+    nvidia.com/gpu.product: NVIDIA-H100-80GB-HBM3
+    nvidia.com/gpu.count: "8"
+    nvidia.com/gpu.memory: "81559"
+spec:
+  taints:
+    - key: lab.gpu-cloud/simulated
+      value: "true"
+      effect: NoSchedule
+    - key: nvidia.com/gpu
+      value: present
+      effect: NoSchedule
+status:
+  allocatable: {cpu: "120", memory: 1000Gi, pods: "110", ephemeral-storage: 3Ti}
+  capacity: {cpu: "128", memory: 1024Gi, pods: "110", ephemeral-storage: 3Ti}
+  nodeInfo:
+    architecture: amd64
+    operatingSystem: linux
+    kubeletVersion: fake
+    kernelVersion: simulated
+    osImage: "SIMULATED GPU NODE (KWOK) - not a real machine"
+---
+apiVersion: v1
+kind: Node
+metadata:
+  name: gpu-h100-node-02
+  annotations:
+    kwok.x-k8s.io/node: fake
+    node.alpha.kubernetes.io/ttl: "0"
+  labels:
+    type: kwok
+    kubernetes.io/hostname: gpu-h100-node-02
+    kubernetes.io/os: linux
+    kubernetes.io/arch: amd64
+    kubernetes.io/role: gpu
+    node.kubernetes.io/instance-type: sim-8xh100-80gb
+    topology.kubernetes.io/zone: us-east-1b
+    lab.gpu-cloud/node-kind: simulated-gpu
+    lab.gpu-cloud/gpu-family: H100
+    nvidia.com/gpu.present: "true"
+    nvidia.com/gpu.product: NVIDIA-H100-80GB-HBM3
+    nvidia.com/gpu.count: "8"
+    nvidia.com/gpu.memory: "81559"
+spec:
+  taints:
+    - key: lab.gpu-cloud/simulated
+      value: "true"
+      effect: NoSchedule
+    - key: nvidia.com/gpu
+      value: present
+      effect: NoSchedule
+status:
+  allocatable: {cpu: "120", memory: 1000Gi, pods: "110", ephemeral-storage: 3Ti}
+  capacity: {cpu: "128", memory: 1024Gi, pods: "110", ephemeral-storage: 3Ti}
+  nodeInfo:
+    architecture: amd64
+    operatingSystem: linux
+    kubeletVersion: fake
+    kernelVersion: simulated
+    osImage: "SIMULATED GPU NODE (KWOK) - not a real machine"
+---
+apiVersion: v1
+kind: Node
+metadata:
+  name: gpu-a100-node-01
+  annotations:
+    kwok.x-k8s.io/node: fake
+    node.alpha.kubernetes.io/ttl: "0"
+  labels:
+    type: kwok
+    kubernetes.io/hostname: gpu-a100-node-01
+    kubernetes.io/os: linux
+    kubernetes.io/arch: amd64
+    kubernetes.io/role: gpu
+    node.kubernetes.io/instance-type: sim-8xa100-80gb
+    topology.kubernetes.io/zone: us-east-1a
+    lab.gpu-cloud/node-kind: simulated-gpu
+    lab.gpu-cloud/gpu-family: A100
+    nvidia.com/gpu.present: "true"
+    nvidia.com/gpu.product: NVIDIA-A100-SXM4-80GB
+    nvidia.com/gpu.count: "8"
+    nvidia.com/gpu.memory: "81559"
+spec:
+  taints:
+    - key: lab.gpu-cloud/simulated
+      value: "true"
+      effect: NoSchedule
+    - key: nvidia.com/gpu
+      value: present
+      effect: NoSchedule
+status:
+  allocatable: {cpu: "120", memory: 1000Gi, pods: "110", ephemeral-storage: 3Ti}
+  capacity: {cpu: "128", memory: 1024Gi, pods: "110", ephemeral-storage: 3Ti}
+  nodeInfo:
+    architecture: amd64
+    operatingSystem: linux
+    kubeletVersion: fake
+    kernelVersion: simulated
+    osImage: "SIMULATED GPU NODE (KWOK) - not a real machine"
+---
+apiVersion: v1
+kind: Node
+metadata:
+  name: gpu-a100-node-02
+  annotations:
+    kwok.x-k8s.io/node: fake
+    node.alpha.kubernetes.io/ttl: "0"
+  labels:
+    type: kwok
+    kubernetes.io/hostname: gpu-a100-node-02
+    kubernetes.io/os: linux
+    kubernetes.io/arch: amd64
+    kubernetes.io/role: gpu
+    node.kubernetes.io/instance-type: sim-8xa100-80gb
+    topology.kubernetes.io/zone: us-east-1b
+    lab.gpu-cloud/node-kind: simulated-gpu
+    lab.gpu-cloud/gpu-family: A100
+    nvidia.com/gpu.present: "true"
+    nvidia.com/gpu.product: NVIDIA-A100-SXM4-80GB
+    nvidia.com/gpu.count: "8"
+    nvidia.com/gpu.memory: "81559"
+spec:
+  taints:
+    - key: lab.gpu-cloud/simulated
+      value: "true"
+      effect: NoSchedule
+    - key: nvidia.com/gpu
+      value: present
+      effect: NoSchedule
+status:
+  allocatable: {cpu: "120", memory: 1000Gi, pods: "110", ephemeral-storage: 3Ti}
+  capacity: {cpu: "128", memory: 1024Gi, pods: "110", ephemeral-storage: 3Ti}
+  nodeInfo:
+    architecture: amd64
+    operatingSystem: linux
+    kubeletVersion: fake
+    kernelVersion: simulated
+    osImage: "SIMULATED GPU NODE (KWOK) - not a real machine"

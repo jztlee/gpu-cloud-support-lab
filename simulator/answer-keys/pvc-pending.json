@@ -1,0 +1,20 @@
+{
+  "hints": [
+    "Storage layer.",
+    "Follow the chain: pod -> PVC -> StorageClass -> provisioner.",
+    "kubectl get pvc -n vector-research ; kubectl describe pvc pipeline-scratch ; kubectl get storageclass",
+    "The PVC requests storageClassName gp3-fast, which doesn't exist; the claim can never bind, so pods wait forever."
+  ],
+  "root_cause": "New PVC pipeline-scratch uses storageClassName gp3-fast (nonexistent). PVC Pending (storageclass not found), pipeline pods Pending.",
+  "remediation": [
+    "storageClassName is immutable: delete and recreate the PVC with gp3 (or omit for default).",
+    "Or revert to emptyDir scratch if persistence isn't needed.",
+    "Note RWO + CronJob pods on different nodes: attach/detach delays."
+  ],
+  "verification": "Pipeline runs succeed.",
+  "ownership": "Customer.",
+  "job_requirement": "Storage volumes, CSI, StorageClasses, PVC lifecycle.",
+  "coreweave_mapping": "Storage provisioning is CoreWeave's, but customers request/size it; a wrong class name is customer-side.",
+  "simulated_vs_real": "REAL: EBS CSI driver.",
+  "interview_angle": "I traced pod -> PVC -> StorageClass and found a class that didn't exist; recreated the claim because the field is immutable."
+}

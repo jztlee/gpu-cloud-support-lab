@@ -1,0 +1,9 @@
+output "cluster_name" { value = aws_eks_cluster.this.name }
+output "cluster_arn" { value = aws_eks_cluster.this.arn }
+output "cluster_endpoint" { value = aws_eks_cluster.this.endpoint }
+output "region" { value = var.region }
+output "vpc_id" { value = aws_vpc.this.id }
+output "node_group" { value = aws_eks_node_group.workers.node_group_name }
+output "expires_at" { value = var.expires_at }
+output "reaper_function" { value = module.reaper.function_name }
+output "account_id" { value = data.aws_caller_identity.current.account_id }

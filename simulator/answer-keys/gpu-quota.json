@@ -1,0 +1,20 @@
+{
+  "hints": [
+    "Kubernetes policy/admission layer, not scheduling.",
+    "If no Pending pod exists, the pod was never created. Look at the controller that creates pods and at namespace-level limits.",
+    "kubectl describe rs -n atlas-ai -l app=llm-pretrain (FailedCreate events); kubectl describe resourcequota -n atlas-ai",
+    "The namespace ResourceQuota requests.nvidia.com/gpu was lowered to 6. Eval uses 2, one worker 4 \u2014 the second worker is rejected at admission ('exceeded quota')."
+  ],
+  "root_cause": "Tenant admin lowered ResourceQuota requests.nvidia.com/gpu from 24 to 6. The ReplicaSet controller's create is rejected by admission (exceeded quota), so no Pending pod appears \u2014 only FailedCreate events on the ReplicaSet.",
+  "remediation": [
+    "Show the customer the quota usage (kubectl describe quota).",
+    "Customer decision: restore the quota (their admin), or reduce GPU usage (e.g. stop eval-harness).",
+    "Recommend alerting on FailedCreate events / quota usage near 100%."
+  ],
+  "verification": "Both workers Running; quota usage visible.",
+  "ownership": "Customer (tenant governance change).",
+  "job_requirement": "Resource quotas, Kubernetes admission vs scheduling, explaining 'invisible' failures.",
+  "coreweave_mapping": "CoreWeave's GPU scheduling article lists namespace quota as a cause. Distinguishing admission rejection from scheduling failure is a key support skill.",
+  "simulated_vs_real": "Scheduling decisions, quotas, events and node objects are real Kubernetes behaviour; the GPU nodes and GPUs are simulated (KWOK), and no container executes on them.",
+  "interview_angle": "No Pending pod meant the failure was before scheduling; ReplicaSet FailedCreate events pointed to the GPU quota."
+}

@@ -1,0 +1,23 @@
+{
+  "hints": [
+    "Node / Linux layer on a REAL worker.",
+    "Find which node is NotReady and read its conditions; then get onto that machine (not through kubectl exec \u2014 the kubelet is the problem) and inspect the node agent service.",
+    "kubectl get nodes; kubectl describe node <node>; aws ssm start-session --target <instance-id> then: sudo systemctl status kubelet; sudo journalctl -u kubelet --since '30 min ago'",
+    "The kubelet service on that worker was stopped. The node stopped posting status, went NotReady, and pods on it were marked for eviction."
+  ],
+  "root_cause": "kubelet.service was stopped on one real worker. The node lease expired, the node went NotReady (Kubelet stopped posting node status), and after ~5 minutes the pods were evicted and rescheduled; stateful pods with RWO EBS volumes can be slower to move.",
+  "remediation": [
+    "Identify instance: kubectl get node <node> -o jsonpath='{.spec.providerID}'.",
+    "Connect with SSM Session Manager (no SSH): aws ssm start-session --target i-xxxx --profile platform-admin.",
+    "sudo systemctl status kubelet; sudo journalctl -u kubelet -n 50 \u2014 confirm it was stopped, not crashing.",
+    "sudo systemctl start kubelet; confirm the node returns to Ready.",
+    "Alternative at scale: cordon, drain, and replace the instance (managed node group) \u2014 and say why you chose one or the other.",
+    "Check customer workloads recovered and stuck Terminating pods cleared."
+  ],
+  "verification": "All real nodes Ready; Meridian 2/2 serving; Vector feature store available.",
+  "ownership": "Platform provider (node health). On CoreWeave, node health and replacement are CoreWeave's; customers should be told impact and ETA.",
+  "job_requirement": "Linux sysadmin (systemctl/journalctl), node management, multi-tenant impact assessment.",
+  "coreweave_mapping": "CoreWeave monitors node health and replaces failed nodes; customers see NotReady/evictions. Support must identify blast radius across tenants.",
+  "simulated_vs_real": "REAL: EC2 worker, kubelet, systemd, node conditions, evictions, EBS reattachment.",
+  "interview_angle": "I took a NotReady node from kubectl symptoms down to systemd on the actual host over SSM, restored the kubelet, and checked every tenant that had pods on it."
+}

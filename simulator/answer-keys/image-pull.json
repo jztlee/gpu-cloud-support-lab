@@ -1,0 +1,20 @@
+{
+  "hints": [
+    "Container image / registry layer.",
+    "Look at the waiting pod's events for the exact image reference and the registry's response.",
+    "kubectl describe pod <waiting-pod> -n meridian-intelligence (Events: Failed to pull image)",
+    "Tag typo: python:3.12-slim-bookworn (should be ...bookworm or the original 3.12-slim). Registry returns not found."
+  ],
+  "root_cause": "Image tag typo 'python:3.12-slim-bookworn' -> manifest unknown -> ErrImagePull/ImagePullBackOff. Registry access is fine (other pods pull).",
+  "remediation": [
+    "Fix the tag (3.12-slim or 3.12-slim-bookworm).",
+    "Prove registry access works by noting other pods pull fine.",
+    "Recommend pinning images by digest and CI validation."
+  ],
+  "verification": "Rollout complete.",
+  "ownership": "Customer.",
+  "job_requirement": "Image pulls, event reading, ruling out platform causes.",
+  "coreweave_mapping": "Container images are customer-owned on CKS; 'is your registry broken?' is a common misattribution.",
+  "simulated_vs_real": "REAL.",
+  "interview_angle": "I read the exact pull error, saw 'not found' rather than auth/network errors, and found a tag typo."
+}

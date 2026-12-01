@@ -1,0 +1,20 @@
+{
+  "hints": [
+    "Container resources layer.",
+    "Look at the restarting container's last termination reason and compare the memory the app wants with its limit.",
+    "kubectl describe pod <new-pod> -n meridian-intelligence (Last State: Terminated, Reason) ; kubectl top pod -n meridian-intelligence",
+    "MODEL_CACHE_MB was raised to 320 MB but the container memory limit is 192Mi. The kernel OOM-kills it (exit 137)."
+  ],
+  "root_cause": "Performance change raised MODEL_CACHE_MB to 320 while limits.memory stays 192Mi. Container is OOMKilled (exit 137) during warm-up.",
+  "remediation": [
+    "Either raise limits.memory (e.g. 448Mi) and requests accordingly, or revert the cache size.",
+    "Check namespace quota headroom before raising.",
+    "Explain container memory limit vs node memory, and (for GPU workloads) GPU memory vs system memory."
+  ],
+  "verification": "Rollout complete; no restarts; predictions succeed.",
+  "ownership": "Customer (resource sizing).",
+  "job_requirement": "Resource requests/limits, Linux OOM killer, capacity planning.",
+  "coreweave_mapping": "Same distinction CoreWeave customers face between GPU framebuffer OOM (CUDA OOM, app-level) and container/cgroup OOMKilled (kernel).",
+  "simulated_vs_real": "REAL: cgroup memory limit and kernel OOM kill.",
+  "interview_angle": "I read Reason: OOMKilled / exit 137, matched it to a cache-size change versus the memory limit, and fixed sizing."
+}

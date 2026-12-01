@@ -1,0 +1,21 @@
+{
+  "hints": [
+    "Network policy layer within the customer's namespace (not cluster DNS).",
+    "Check whether DNS works from another pod/namespace; then list the policies that select the pipeline pods and what egress they allow.",
+    "kubectl get networkpolicy -n vector-research ; kubectl describe networkpolicy <name> ; kubectl run tmp --rm -it -n vector-research --image=busybox:1.36 -- nslookup kubernetes.default",
+    "A new egress policy on the pipeline pods allows only Redis 6379 and TCP 443. DNS (UDP/TCP 53 to CoreDNS) is not allowed, so resolution fails only for those pods."
+  ],
+  "root_cause": "Customer's security change added NetworkPolicy pipeline-egress-lockdown (Egress) on app=etl-pipeline allowing only TCP 6379 to feature-store and TCP 443. UDP/TCP 53 to kube-dns is not allowed, so name resolution times out. Cluster DNS is healthy.",
+  "remediation": [
+    "Prove cluster DNS is healthy (resolve from another pod / namespace).",
+    "Add an egress rule allowing UDP+TCP 53 to kube-system pods k8s-app=kube-dns.",
+    "Don't delete the policy wholesale without the customer's security team agreeing \u2014 it was intentional.",
+    "Reply: not a platform DNS outage; explain the policy and give the fix."
+  ],
+  "verification": "Next pipeline run succeeds with the lockdown still in place (ideally).",
+  "ownership": "Customer (security policy) incorrectly reported as a platform outage.",
+  "job_requirement": "Networking, DNS (UDP), NetworkPolicy/CNI, de-escalating a misattributed P1.",
+  "coreweave_mapping": "CoreWeave docs: customers own NetworkPolicies and DNS config they install. Classic 'customer issue reported as platform outage'.",
+  "simulated_vs_real": "REAL: VPC CNI network-policy agent enforces it.",
+  "interview_angle": "A P1 'your DNS is down' was really the customer's own egress policy blocking UDP 53; I proved cluster DNS was healthy and gave a least-privilege fix."
+}
