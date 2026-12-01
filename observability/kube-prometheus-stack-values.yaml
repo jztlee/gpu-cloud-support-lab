@@ -39,7 +39,7 @@ grafana:
     passwordKey: admin-password
   service: {type: ClusterIP}
   nodeSelector: {lab.gpu-cloud/node-kind: real-cpu-worker}
-  resources: {requests: {cpu: 20m, memory: 128Mi}, limits: {memory: 256Mi}}
+  resources: {requests: {cpu: 50m, memory: 256Mi}, limits: {memory: 640Mi}}
   sidecar:
     dashboards: {enabled: true, label: grafana_dashboard, searchNamespace: ALL}
   grafana.ini:
@@ -60,3 +60,12 @@ prometheus-node-exporter:
 prometheusOperator:
   nodeSelector: {lab.gpu-cloud/node-kind: real-cpu-worker}
   resources: {requests: {cpu: 10m, memory: 64Mi}, limits: {memory: 128Mi}}
+kubelet:
+  serviceMonitor:
+    # KWOK (simulated) nodes have no kubelet to scrape; drop them so TargetDown alerts mean something.
+    relabelings: &dropsim
+      - {sourceLabels: [__meta_kubernetes_endpoint_address_target_name], regex: "gpu-.*", action: drop}
+      - {sourceLabels: [__metrics_path__], targetLabel: metrics_path}
+    cAdvisorRelabelings: *dropsim
+    probesRelabelings: *dropsim
+    resourceRelabelings: *dropsim

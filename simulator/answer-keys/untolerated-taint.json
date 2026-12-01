@@ -1,14 +1,14 @@
 {
   "hints": [
     "Scheduling layer: something about the GPU nodes repels these pods.",
-    "Compare the taints on the H100 nodes with the tolerations in the new pod spec; diff against what worked before the chart upgrade.",
+    "Compare the taints on the H100 nodes with the tolerations in the new pod spec, and diff it against what worked before the chart upgrade.",
     "kubectl get node gpu-h100-node-01 -o jsonpath='{.spec.taints}'; kubectl get pod <pending> -n atlas-ai -o jsonpath='{.spec.tolerations}'",
-    "Chart 2.4.0 dropped the nvidia.com/gpu:NoSchedule toleration. GPU nodes carry that taint so only GPU workloads land there."
+    "Chart 2.4.0 dropped the toleration for the dedicated-pool taint gpu-cloud.lab/reserved-for=atlas-ai:NoSchedule that keeps Atlas's reserved H100 nodes for Atlas."
   ],
-  "root_cause": "The Helm chart upgrade removed the toleration for taint nvidia.com/gpu=present:NoSchedule. Pods now fail with 'node(s) had untolerated taint {nvidia.com/gpu: present}'. Nodes are healthy.",
+  "root_cause": "The Helm chart upgrade removed the toleration for taint gpu-cloud.lab/reserved-for=atlas-ai:NoSchedule, which marks the H100 pool as dedicated to Atlas. Pods fail with 'node(s) had untolerated taint {gpu-cloud.lab/reserved-for: atlas-ai}'. The nodes are healthy. Side lesson: the nvidia.com/gpu taint did NOT cause this. EKS enables the ExtendedResourceToleration admission plugin, which automatically adds a toleration for the nvidia.com/gpu taint to any pod that requests nvidia.com/gpu. Check this with kubectl get pod -o yaml.",
   "remediation": [
-    "Restore the toleration {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule} in the chart/deployment.",
-    "Do NOT remove the taint from the nodes: it protects GPU capacity from non-GPU pods for every workload.",
+    "Restore the toleration {key: gpu-cloud.lab/reserved-for, operator: Equal, value: atlas-ai, effect: NoSchedule} in the chart/deployment.",
+    "Do NOT remove the taint from the nodes: it keeps the customer's reserved capacity from being consumed by other workloads.",
     "Recommend a CI check / helm diff on scheduling fields."
   ],
   "verification": "Trainer pods Running on H100 nodes; taints unchanged.",

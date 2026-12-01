@@ -70,11 +70,28 @@ def apply_obj(obj):
     return kubectl("apply", "-f", "-", input_=json.dumps(obj))
 
 
+_MANIFEST_CACHE = {}
+
+
 def load_manifest(path):
     """Render a YAML manifest file to a list of objects (kubectl does the YAML parsing)."""
-    p = kubectl("create", "--dry-run=client", "-o", "json", "-f", str(ROOT / path))
-    data = json.loads(p.stdout)
-    return data["items"] if data.get("kind") == "List" else [data]
+    if path in _MANIFEST_CACHE:
+        return json.loads(json.dumps(_MANIFEST_CACHE[path]))
+    for attempt in range(3):
+        p = kubectl("create", "--dry-run=client", "-o", "json", "-f", str(ROOT / path), check=attempt == 2)
+        if p.returncode == 0 and p.stdout.strip():
+            break
+    # multi-document files come back as concatenated JSON objects
+    objs, dec, i, txt = [], json.JSONDecoder(), 0, p.stdout
+    while i < len(txt):
+        while i < len(txt) and txt[i].isspace():
+            i += 1
+        if i >= len(txt):
+            break
+        o, i = dec.raw_decode(txt, i)
+        objs.extend(o["items"] if o.get("kind") == "List" else [o])
+    _MANIFEST_CACHE[path] = objs
+    return json.loads(json.dumps(objs))
 
 
 def manifest_obj(path, kind, name):

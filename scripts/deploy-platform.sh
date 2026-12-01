@@ -27,12 +27,12 @@ k apply -f "$LAB_ROOT/observability/dashboards/gpu-lab-dashboard-configmap.json"
 
 log "metrics-server (kubectl top)"
 h repo add metrics-server https://kubernetes-sigs.github.io/metrics-server/ >/dev/null 2>&1 || true
-h upgrade --install metrics-server metrics-server/metrics-server -n kube-system --version 3.13.0 \
+h upgrade --install metrics-server metrics-server/metrics-server -n kube-system --version 3.13.1 \
   --set nodeSelector."lab\.gpu-cloud/node-kind"=real-cpu-worker --wait --timeout 5m
 
 log "KWOK $KWOK_VERSION + simulated GPU nodes"
-k apply -f "https://github.com/kubernetes-sigs/kwok/releases/download/$KWOK_VERSION/kwok.yaml"
-k apply -f "https://github.com/kubernetes-sigs/kwok/releases/download/$KWOK_VERSION/stage-fast.yaml"
+k apply -f "$LAB_ROOT/gpu-simulation/vendor/kwok-$KWOK_VERSION.yaml"
+k apply -f "$LAB_ROOT/gpu-simulation/vendor/kwok-stage-fast-$KWOK_VERSION.yaml"
 k -n kube-system patch deployment kwok-controller --type merge \
   -p '{"spec":{"template":{"spec":{"nodeSelector":{"lab.gpu-cloud/node-kind":"real-cpu-worker"}}}}}'
 k -n kube-system rollout status deployment kwok-controller --timeout=180s

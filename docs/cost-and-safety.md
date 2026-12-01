@@ -39,5 +39,21 @@ to the CLI identities available).
    fictional demo API key for the lab app.
 7. **Simulator safety**: hard context + endpoint check before any kubectl action.
 
-## Validation log
-_Filled in after deployment._
+## Validation log (2026-12-01)
+| Check | Result |
+|---|---|
+| Target account | 133857166442 (dev), us-east-1: no pre-existing VPCs, EKS, EC2, NAT, EIPs or LBs before deploy |
+| Quotas | Standard vCPU 32 (lab uses 4), VPCs 5, EKS 100. **G/VT (GPU) vCPU quota = 0**: real GPU needs a quota increase |
+| Credits | None visible (Nov credits $0). Existing account budget "My Monthly Cost Budget" $100; lab budget not created (no email set) |
+| Terraform apply | 30 resources, EKS 1.35, 2 × t3.large Ready |
+| Baseline (`lab start`) | 10/10 customer-facing checks pass |
+| Scenario self-test (`simulator/validators/selftest.py`) | **17/17 pass**: inject → failure detected → reference fix → validator passes → reset restores baseline |
+| SSM shell to real workers | Both instances Online in SSM; session opens with session-manager-plugin 1.2.896 |
+| Monitoring | Prometheus scrapes kube-state-metrics, node-exporter, dcgm-exporter-sim (32 GPU series), inference-api. Grafana fixed after OOMKill at 256Mi |
+| Expiry reaper | Dry run with forced expiry returns the correct plan (delete node group first). Scheduler ENABLED, rate 15 min. **Real deletion path not exercised yet**, so it is not claimed operational until the first real expiry or teardown |
+| Teardown (`scripts/down.sh`) | Written; not yet run against this deployment |
+
+### Compatibility issues found and fixed
+- EKS rejects KWOK's FlowSchema (it references the `exempt` priority level). The vendored manifest drops it.
+- EKS enables the `ExtendedResourceToleration` admission plugin, which auto-tolerates the `nvidia.com/gpu` taint for any pod requesting GPUs. The taint scenario uses a dedicated-pool taint instead.
+- Prometheus tried to scrape kubelets on KWOK nodes, so those targets are dropped via relabeling.

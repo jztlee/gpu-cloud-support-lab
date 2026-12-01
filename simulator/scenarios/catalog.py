@@ -75,7 +75,7 @@ def inj_wrong_gpu_model(state):
 def inj_untolerated_taint(state):
     t = _trainer()
     t["spec"]["template"]["spec"]["tolerations"] = [
-        tol for tol in t["spec"]["template"]["spec"]["tolerations"] if tol["key"] != "nvidia.com/gpu"]
+        tol for tol in t["spec"]["template"]["spec"]["tolerations"] if tol["key"] != "gpu-cloud.lab/reserved-for"]
     t["spec"]["template"]["metadata"].setdefault("annotations", {})["helm.atlas.ai/chart"] = "atlas-train-2.4.0"
     apply_obj(t)
 

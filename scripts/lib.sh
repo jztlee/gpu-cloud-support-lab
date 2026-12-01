@@ -3,13 +3,13 @@ set -euo pipefail
 LAB_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TF_DIR="$LAB_ROOT/terraform/environments/lab"
 STATE_DIR="$LAB_ROOT/.lab-state"
+[ -f "$STATE_DIR/env" ] && source "$STATE_DIR/env"
 export AWS_PROFILE="${LAB_AWS_PROFILE:-platform-admin}"
 export AWS_REGION="${LAB_AWS_REGION:-us-east-1}"
 LAB_CONTEXT="gpu-lab"
 LAB_CLUSTER="gpu-lab"
 EXPECTED_ACCOUNT="${LAB_AWS_ACCOUNT:-}"   # set in .lab-state/env after the operator confirms it
 mkdir -p "$STATE_DIR"
-[ -f "$STATE_DIR/env" ] && source "$STATE_DIR/env"
 
 tf() { command terraform -chdir="$TF_DIR" "$@"; }
 log() { printf '\033[1;36m[lab]\033[0m %s\n' "$*"; }

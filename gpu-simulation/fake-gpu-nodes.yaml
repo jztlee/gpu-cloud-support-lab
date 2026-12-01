@@ -22,6 +22,7 @@ metadata:
     topology.kubernetes.io/zone: us-east-1a
     lab.gpu-cloud/node-kind: simulated-gpu
     lab.gpu-cloud/gpu-family: H100
+    gpu-cloud.lab/reserved-for: atlas-ai
     nvidia.com/gpu.present: "true"
     nvidia.com/gpu.product: NVIDIA-H100-80GB-HBM3
     nvidia.com/gpu.count: "8"
@@ -33,6 +34,9 @@ spec:
       effect: NoSchedule
     - key: nvidia.com/gpu
       value: present
+      effect: NoSchedule
+    - key: gpu-cloud.lab/reserved-for
+      value: atlas-ai
       effect: NoSchedule
 status:
   allocatable: {cpu: "120", memory: 1000Gi, pods: "110", ephemeral-storage: 3Ti}
@@ -61,6 +65,7 @@ metadata:
     topology.kubernetes.io/zone: us-east-1b
     lab.gpu-cloud/node-kind: simulated-gpu
     lab.gpu-cloud/gpu-family: H100
+    gpu-cloud.lab/reserved-for: atlas-ai
     nvidia.com/gpu.present: "true"
     nvidia.com/gpu.product: NVIDIA-H100-80GB-HBM3
     nvidia.com/gpu.count: "8"
@@ -72,6 +77,9 @@ spec:
       effect: NoSchedule
     - key: nvidia.com/gpu
       value: present
+      effect: NoSchedule
+    - key: gpu-cloud.lab/reserved-for
+      value: atlas-ai
       effect: NoSchedule
 status:
   allocatable: {cpu: "120", memory: 1000Gi, pods: "110", ephemeral-storage: 3Ti}
