@@ -42,7 +42,7 @@ to the CLI identities available).
 ## Validation log (2026-12-01)
 | Check | Result |
 |---|---|
-| Target account | 133857166442 (dev), us-east-1: no pre-existing VPCs, EKS, EC2, NAT, EIPs or LBs before deploy |
+| Target account | personal dev account (ID redacted), us-east-1: no pre-existing VPCs, EKS, EC2, NAT, EIPs or LBs before deploy |
 | Quotas | Standard vCPU 32 (lab uses 4), VPCs 5, EKS 100. **G/VT (GPU) vCPU quota = 0**: real GPU needs a quota increase |
 | Credits | None visible (Nov credits $0). Existing account budget "My Monthly Cost Budget" $100; lab budget not created (no email set) |
 | Terraform apply | 30 resources, EKS 1.35, 2 × t3.large Ready |
