@@ -85,8 +85,10 @@ def inj_gpu_not_advertised(state):
     cm["data"]["nvmlLibraryVersion"] = "580.65.06"
     cm["data"]["cudaVersion"] = "13.0"
     apply_obj(cm)
-    _delete_pods("gpu-sim", "app=nvidia-device-plugin-sim")
-    time.sleep(8)
+    # wait until the healthy plugin pod is really gone, or it re-advertises GPUs while terminating
+    kubectl("delete", "pods", "-n", "gpu-sim", "-l", "app=nvidia-device-plugin-sim", "--wait=true",
+            "--timeout=90s", check=False)
+    time.sleep(3)
     for n in ALL_GPU_NODES:  # kubelet stops advertising a resource once its plugin unregisters
         kubectl("patch", "node", n, "--subresource=status", "--type=merge",
                 "-p", json.dumps({"status": {"capacity": {"nvidia.com/gpu": "0"}, "allocatable": {"nvidia.com/gpu": "0"}}}))
