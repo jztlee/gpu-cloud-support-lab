@@ -75,32 +75,42 @@ allowed IP.
 
 ### What it does
 
-1. Asks where to run: locally (1) or on AWS (2). Skip the question with `./start.sh local` or `./start.sh aws`.
-2. Checks the tools you need are installed (and on local, that Docker is running).
-3. Shows the menu. A cluster is only created or resumed when you pick something that needs it.
+1. Plays a one-second intro (pixel blocks drop in and spell GPU LAB). Turn it off with `NO_ANIMATION=1 ./start.sh`.
+2. Asks where to run: locally (1) or on AWS (2). Skip the question with `./start.sh local` or `./start.sh aws`.
+3. Checks the tools you need are installed (and on local, that Docker is running).
+4. Shows the menu. A cluster is only created or resumed when you pick something that needs it.
    Locally, it offers to pause other clusters so they don't compete for CPU. Nothing is deleted.
 
 ### The menu
 
 ```
- Part 1: Kubernetes fundamentals workshop
-  a) Full workshop, exercises 1-4 in order
-  1) StatefulSet: stable names and storage
-  2) DaemonSet: node monitoring agent
-  3) Pod storage: emptyDir vs PVC
-  4) OOMKilled: troubleshooting runbook (memory, Linux on the node)
-  5) Break-fix ticket: PVC stuck Pending        (storage, hints only)
-  6) Break-fix ticket: Pod stuck Pending        (scheduling, hints only)
- Part 2: GPU incident lab (customer tickets, simulated GPU nodes)
-  g) Next ticket, guided (not scored)
-  n) Next ticket, pick the problem type (scored, timed)
-  l) Linux drills
-  s) Your score by category
- Cluster
-  p) Pause the cluster (local only; saves CPU, start.sh resumes it)
-  r) Reset (delete the workshop namespace)
-  d) Delete the workshop cluster (on AWS this stops the charges)
-  q) Quit
+══════════════════════════════════════════════════════════════════════════════
+                            GPU CLOUD SUPPORT LAB
+                    Running: locally (kind in Docker, free)
+══════════════════════════════════════════════════════════════════════════════
+
+─── PART 1 · Kubernetes fundamentals workshop ────────────────────────────────
+   a   Full workshop (exercises 1-4)        about 15 min
+   1   StatefulSet                          stable names and storage
+   2   DaemonSet                            node monitoring agent
+   3   Pod storage                          emptyDir vs PVC
+   4   OOMKilled                            runbook, Linux on the node
+   Break-fix tickets (hints only, no walkthrough)
+   5   PVC stuck Pending                    storage
+   6   Pod stuck Pending                    scheduling
+
+─── PART 2 · GPU incident lab ────────────────────────────────────────────────
+   g   Next ticket, guided                  not scored, hints welcome
+   n   Next ticket, pick the problem type   scored and timed
+   l   Linux drills                         no cluster needed
+   s   Your score by category
+
+─── CLUSTER · Housekeeping ───────────────────────────────────────────────────
+   p   Pause the cluster                    local only; saves CPU
+   r   Reset the workshop                   clears exercises, keeps cluster
+   d   Delete the workshop cluster          on AWS this stops the charges
+   q   Quit
+──────────────────────────────────────────────────────────────────────────────
 ```
 
 | Option | What it does |

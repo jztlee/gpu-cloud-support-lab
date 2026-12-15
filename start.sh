@@ -28,7 +28,32 @@ kubectl() { command kubectl --context "$CTX" "$@"; }
 if [ -t 1 ]; then B=$'\e[1m'; DIM=$'\e[2m'; CY=$'\e[36m'; GR=$'\e[32m'; YE=$'\e[33m'; RE=$'\e[31m'; N=$'\e[0m'
 else B= DIM= CY= GR= YE= RE= N=; fi
 
-title() { echo; echo "${B}== $* ==${N}"; }
+# ---------- Screen layout ----------
+# Width: the terminal's, capped at 78 so lines don't wrap on wide screens.
+W=$(tput cols 2>/dev/null || echo 78); [ "$W" -gt 78 ] 2>/dev/null && W=78; [ "$W" -lt 40 ] 2>/dev/null && W=40
+if [ "$(locale charmap 2>/dev/null)" = UTF-8 ]; then H1='═'; H2='─'; DOT='·'; else H1='='; H2='-'; DOT='-'; fi
+line()    { local c=${1:-$H2} out=""; local i; for ((i=0; i<W; i++)); do out+=$c; done; echo "$out"; }
+# banner "Title" "subtitle": heavy lines above and below, title centred.
+banner()  {
+  local t=$1 pad=$(( (W - ${#1}) / 2 )); [ $pad -lt 0 ] && pad=0
+  echo; echo "${CY}$(line "$H1")${N}"
+  printf "%*s${B}%s${N}\n" $pad "" "$t"
+  [ -n "${2:-}" ] && { local p2=$(( (W - ${#2}) / 2 )); [ $p2 -lt 0 ] && p2=0; printf "%*s${DIM}%s${N}\n" $p2 "" "$2"; }
+  echo "${CY}$(line "$H1")${N}"
+}
+# section "PART 1" "Kubernetes fundamentals": a labelled rule across the screen.
+section() {
+  local label=" $1 ${DOT} $2 " rest=$(( W - ${#1} - ${#2} - 8 )); [ $rest -lt 3 ] && rest=3
+  local tail="" i; for ((i=0; i<rest; i++)); do tail+=$H2; done
+  echo; echo "${CY}${H2}${H2}${H2}${N}${B}${label}${N}${CY}${tail}${N}"
+}
+# opt key "label" "note": one aligned menu line.
+opt() { printf "   ${B}${CY}%-3s${N} %-36s ${DIM}%s${N}\n" "$1" "$2" "${3:-}"; }
+title() {
+  local t=" $* " rest=$(( W - ${#*} - 5 )); [ $rest -lt 3 ] && rest=3
+  local tail="" i; for ((i=0; i<rest; i++)); do tail+=$H2; done
+  echo; echo "${CY}${H2}${H2}${H2}${N}${B}${t}${N}${CY}${tail}${N}"
+}
 say()   { echo "$*"; }
 ok()    { echo "${GR}$*${N}"; }
 warn()  { echo "${YE}$*${N}"; }
@@ -41,7 +66,7 @@ step() {
   echo
   echo "${DIM}Why:${N} $why"
   echo "${CY}\$ $cmd${N}"
-  local a; read -r -p "${DIM}[Enter] run  [s] skip  [m] menu${N} " a
+  local a; echo "  ${B}Enter${N} run   ${B}s${N} skip   ${B}m${N} menu"; read -r -p "  > " a
   case $a in s|S) return 0 ;; m|M) return 1 ;; esac
   eval "$cmd"
   [ -n "$look" ] && echo "${YE}Look at:${N} $look"
@@ -54,12 +79,12 @@ choose_target() {
   case ${1:-} in
     local|aws) TARGET=$1; return ;;
   esac
-  title "Where do you want to run the lab?"
-  cat <<EOF
-  1) Locally on this computer (kind in Docker; free)
-  2) On AWS, in your own account (EKS; billed by the hour until you delete it)
-EOF
-  local c; read -r -p "Choose [1]: " c
+  banner "GPU CLOUD SUPPORT LAB" "Kubernetes fundamentals ${DOT} GPU incident tickets"
+  section "WHERE" "Where do you want to run it?"
+  opt 1 "Locally on this computer" "kind in Docker, free"
+  opt 2 "On AWS, in your own account" "EKS, billed by the hour"
+  echo "${DIM}$(line)${N}"
+  local c; read -r -p "  Choose [1]: " c
   case $c in 2) TARGET=aws ;; *) TARGET=local ;; esac
 }
 
@@ -269,7 +294,7 @@ breakfix() {
   local i=0 a
   while true; do
     echo
-    read -r -p "${DIM}[c] check my fix  [h] hint  [g] give up (show answer)  [m] menu${N} " a
+    echo "  ${B}c${N} check my fix   ${B}h${N} hint   ${B}g${N} give up (show answer)   ${B}m${N} menu"; read -r -p "  > " a
     case $a in
       c|C) if eval "$check" >/dev/null 2>&1; then ok "Fixed. Nice work."; return; else warn "Not fixed yet."; fi ;;
       h|H) if [ $i -lt $(($# - 1)) ]; then i=$((i+1)); eval "echo \"Hint $i: \${$i}\""; else say "No more hints. Try [g]."; fi ;;
@@ -394,8 +419,9 @@ ticket_loop() {
   say "Investigate in another terminal: kubectl config use-context $([ "$TARGET" = aws ] && echo gpu-lab || echo $LAB_CTX_LOCAL)"
   local a
   while true; do
-    echo
-    read -r -p "${DIM}[t] ticket  [h] hint  [v] verify  [s] submit  [r] reveal answer  [x] abandon  [m] menu${N} " a
+    echo; echo "${DIM}$(line)${N}"
+    echo "  ${B}t${N} ticket   ${B}h${N} hint   ${B}v${N} verify   ${B}s${N} submit   ${B}r${N} reveal   ${B}x${N} abandon   ${B}m${N} menu"
+    read -r -p "  > " a
     case $a in
       t|T) "$LAB" ticket ;;
       h|H) "$LAB" hint ;;
@@ -414,18 +440,18 @@ incident_next() {
   incident_ready || return
   "$LAB" start || return
   if [ "$mode" = pick ]; then
-    cat <<EOF
-  1) GPU (scheduling, node management, hardware health, observability)
-  2) Workloads (crash loops, probes, secrets, images)
-  3) Networking (Services, DNS, NetworkPolicy, load balancing)
-  4) Storage
-  5) Nodes and Linux (NotReady, lifecycle)
-  6) Identity / RBAC
-  7) Resource limits and quotas
-  8) Observability
-  9) Any
-EOF
-    local c cat; read -r -p "Problem type: " c
+    section "PICK" "What kind of problem?"
+    opt 1 "GPU" "scheduling, node management, hardware health"
+    opt 2 "Workloads" "crash loops, probes, secrets, images"
+    opt 3 "Networking" "Services, DNS, NetworkPolicy, load balancing"
+    opt 4 "Storage"
+    opt 5 "Nodes and Linux" "NotReady, node lifecycle"
+    opt 6 "Identity / RBAC"
+    opt 7 "Resource limits and quotas"
+    opt 8 "Observability"
+    opt 9 "Any"
+    echo "${DIM}$(line)${N}"
+    local c cat; read -r -p "  Problem type: " c
     case $c in 1) cat=GPU ;; 2) cat=Workload ;; 3) cat=Networking ;; 4) cat=Storage ;; 5) cat=Node ;;
       6) cat=Identity ;; 7) cat=Resource ;; 8) cat=Observability ;; *) cat= ;; esac
     if [ -n "$cat" ]; then "$LAB" next --category "$cat" || return; else "$LAB" next || return; fi
@@ -445,7 +471,7 @@ linux_drills() {
   say "Work in the box with: ./lab linux shell"
   local a
   while true; do
-    read -r -p "${DIM}[t] task  [h] hint  [c] check  [r] reveal  [m] menu${N} " a
+    echo "  ${B}t${N} task   ${B}h${N} hint   ${B}c${N} check   ${B}r${N} reveal   ${B}m${N} menu"; read -r -p "  > " a
     case $a in t|T) "$LAB" linux task ;; h|H) "$LAB" linux hint ;; c|C) "$LAB" linux check ;;
       r|R) "$LAB" linux reveal; return ;; m|M) return ;; esac
   done
@@ -455,28 +481,28 @@ run_all() { ex1 && pause && ex2 && pause && ex3 && pause && ex4; }
 
 menu() {
   while true; do
-    title "GPU cloud support lab ($([ "$TARGET" = aws ] && echo "AWS" || echo "local"))"
-    cat <<EOF
- Part 1: Kubernetes fundamentals workshop
-  a) Full workshop, exercises 1-4 in order
-  1) StatefulSet: stable names and storage
-  2) DaemonSet: node monitoring agent
-  3) Pod storage: emptyDir vs PVC
-  4) OOMKilled: troubleshooting runbook (memory, Linux on the node)
-  5) Break-fix ticket: PVC stuck Pending        (storage, hints only)
-  6) Break-fix ticket: Pod stuck Pending        (scheduling, hints only)
- Part 2: GPU incident lab (customer tickets, simulated GPU nodes)
-  g) Next ticket, guided (not scored)
-  n) Next ticket, pick the problem type (scored, timed)
-  l) Linux drills
-  s) Your score by category
- Cluster
-  p) Pause the cluster (local only; saves CPU, start.sh resumes it)
-  r) Reset (delete the workshop namespace)
-  d) Delete the workshop cluster (on AWS this stops the charges)
-  q) Quit
-EOF
-    local c; read -r -p "Choose: " c
+    banner "GPU CLOUD SUPPORT LAB" "Running: $([ "$TARGET" = aws ] && echo "AWS (your account, billed hourly)" || echo "locally (kind in Docker, free)")"
+    section "PART 1" "Kubernetes fundamentals workshop"
+    opt a "Full workshop (exercises 1-4)" "about 15 min"
+    opt 1 "StatefulSet" "stable names and storage"
+    opt 2 "DaemonSet" "node monitoring agent"
+    opt 3 "Pod storage" "emptyDir vs PVC"
+    opt 4 "OOMKilled" "runbook, Linux on the node"
+    echo "   ${DIM}Break-fix tickets (hints only, no walkthrough)${N}"
+    opt 5 "PVC stuck Pending" "storage"
+    opt 6 "Pod stuck Pending" "scheduling"
+    section "PART 2" "GPU incident lab"
+    opt g "Next ticket, guided" "not scored, hints welcome"
+    opt n "Next ticket, pick the problem type" "scored and timed"
+    opt l "Linux drills" "no cluster needed"
+    opt s "Your score by category"
+    section "CLUSTER" "Housekeeping"
+    opt p "Pause the cluster" "local only; saves CPU"
+    opt r "Reset the workshop" "clears exercises, keeps cluster"
+    opt d "Delete the workshop cluster" "on AWS this stops the charges"
+    opt q "Quit"
+    echo "${DIM}$(line)${N}"
+    local c; read -r -p "  Choose: " c
     case $c in
       g|G) incident_next guided ;; n|N) incident_next pick ;; l|L) linux_drills ;; s|S) "$LAB" score ;;
       a|A) ensure_workshop && run_all ;; [1-6]) ensure_workshop && "ex$c" ;;
@@ -490,6 +516,50 @@ EOF
   done
 }
 
+# ---------- Intro: pixel blocks drop in and stack into "GPU LAB" ----------
+# About one second. Skipped when output isn't a terminal, the screen is narrow,
+# or you set NO_ANIMATION=1 (for example: NO_ANIMATION=1 ./start.sh).
+intro() {
+  [ -t 1 ] && [ -t 0 ] && [ -z "${NO_ANIMATION:-}" ] && [ "$W" -ge 70 ] || return 0
+  [ "$H1" = '═' ] || return 0
+  local G=(".###" "#..." "#.##" "#..#" ".###") P=("###." "#..#" "###." "#..." "#...") U=("#..#" "#..#" "#..#" "#..#" ".##.")
+  local L=("#..." "#..." "#..." "#..." "####") A=(".##." "#..#" "####" "#..#" "#..#") Bb=("###." "#..#" "###." "#..#" "###.")
+  local colors=(36 34 35 33 32 31) gaps=("  " "  " "      " "  " "  " "")
+  # cells[i*5+r] = letter i, row r, drawn as two-character pixels in that letter's colour
+  local cells=() i r c row out
+  for i in 0 1 2 3 4 5; do
+    for r in 0 1 2 3 4; do
+      case $i in 0) row=${G[$r]};; 1) row=${P[$r]};; 2) row=${U[$r]};; 3) row=${L[$r]};; 4) row=${A[$r]};; 5) row=${Bb[$r]};; esac
+      out=$'\e['"${colors[$i]}m"
+      for ((c=0; c<4; c++)); do [ "${row:$c:1}" = "#" ] && out+="██" || out+="  "; done
+      cells[$((i*5+r))]="$out"$'\e[0m'"${gaps[$i]}"
+    done
+  done
+  local pad; pad=$(printf "%*s" $(( (W - 62) / 2 )) "")
+  local blank="        " f y off src line frames=23
+  clear 2>/dev/null; echo; echo
+  for ((y=0; y<5; y++)); do echo; done
+  tput civis 2>/dev/null
+  for ((f=0; f<frames; f++)); do
+    printf '\e[5A'
+    for ((y=0; y<5; y++)); do
+      line="$pad"
+      for i in 0 1 2 3 4 5; do
+        # each letter starts 3 frames after the one before it and falls for 6 frames
+        off=$(( 6 - (f - i*3) )); [ $off -lt 0 ] && off=0
+        src=$(( y + off ))   # rows still above the screen are not drawn
+        if [ $(( f - i*3 )) -lt 0 ] || [ $src -lt 0 ] || [ $src -gt 4 ]; then line+="$blank${gaps[$i]}"
+        else line+="${cells[$((i*5+src))]}"; fi
+      done
+      printf '%s\e[K\n' "$line"
+    done
+    sleep 0.05
+  done
+  tput cnorm 2>/dev/null
+}
+
+trap 'tput cnorm 2>/dev/null' EXIT
+intro
 case ${1:-} in local|aws) choose_target "$1"; shift ;; *) choose_target ;; esac
 preflight
 case ${1:-} in
