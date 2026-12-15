@@ -1,0 +1,19 @@
+{
+  "hints": [
+    "Service plumbing: the Service exists and has endpoints. Which port does traffic actually reach on the pod?",
+    "Compare the Service's port and targetPort with the container's port.",
+    "kubectl get svc feature-store -n vector-research -o yaml ; kubectl get endpointslices -n vector-research -l kubernetes.io/service-name=feature-store -o yaml | grep -A3 ports",
+    "targetPort is 6380, but Redis listens on 6379, so connections are refused."
+  ],
+  "root_cause": "The Service's targetPort was changed to 6380. Endpoints exist (the selector is fine), but kube-proxy forwards to pod:6380 where nothing listens, so 'connection refused'.",
+  "remediation": [
+    "Set targetPort back to 6379 (or to the named port 'redis').",
+    "Recommend named targetPorts so port changes in the pod spec can't drift."
+  ],
+  "verification": "Feature store reachable; pipeline succeeds.",
+  "ownership": "Customer.",
+  "skill_area": "Kubernetes Services, load balancing, networking.",
+  "provider_mapping": "Customer-owned Services on a managed platform.",
+  "simulated_vs_real": "REAL.",
+  "talking_point": "Endpoints existed, so the selector was fine. Connection refused pointed at the port mapping, and targetPort didn't match the container port."
+}

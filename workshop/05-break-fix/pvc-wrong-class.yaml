@@ -1,0 +1,30 @@
+# Broken on purpose: asks for a StorageClass that doesn't exist on this cluster.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: scratch-pvc
+  namespace: workshop
+spec:
+  storageClassName: fast-ssd
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 100Mi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: scratch-writer
+  namespace: workshop
+spec:
+  containers:
+    - name: writer
+      image: busybox:1.36
+      command: ["sh", "-c", "date > /scratch/started; sleep infinity"]
+      volumeMounts:
+        - name: scratch
+          mountPath: /scratch
+  volumes:
+    - name: scratch
+      persistentVolumeClaim:
+        claimName: scratch-pvc

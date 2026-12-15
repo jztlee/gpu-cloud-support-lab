@@ -1,0 +1,11 @@
+# No storageClassName: the cluster's default StorageClass is used (kind: "standard", local-path).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: notes-pvc
+  namespace: workshop
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 100Mi

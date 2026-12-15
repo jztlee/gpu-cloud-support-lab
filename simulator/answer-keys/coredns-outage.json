@@ -1,0 +1,21 @@
+{
+  "hints": [
+    "Cluster-wide service: if MANY tenants can't resolve names, look at the shared DNS service, not one namespace.",
+    "Check the DNS pods in kube-system and the kube-dns Service endpoints.",
+    "kubectl get pods -n kube-system -l k8s-app=kube-dns ; kubectl get deploy coredns -n kube-system ; kubectl get endpointslices -n kube-system -l kubernetes.io/service-name=kube-dns",
+    "CoreDNS was scaled to 0 replicas, so the kube-dns Service has no endpoints and every lookup times out."
+  ],
+  "root_cause": "The CoreDNS deployment was scaled to 0 (a platform-side change). The kube-dns Service has no endpoints, so all DNS queries from every namespace time out. Unlike the netpol-dns scenario, this is a platform-wide outage.",
+  "remediation": [
+    "Scope it first: multiple tenants affected, so declare a platform incident and escalate internally.",
+    "Restore: kubectl scale deploy coredns -n kube-system --replicas=2 (on a managed control plane, the provider's add-on team).",
+    "Verify resolution from a pod: kubectl run dnstest --rm -it --image=busybox:1.36 -- nslookup kubernetes.default",
+    "Post an incident update to all affected tenants, then an RCA (who or what scaled it to 0)."
+  ],
+  "verification": "CoreDNS pods Ready; pipelines and Meridian traffic recover.",
+  "ownership": "Platform provider: CoreDNS is a managed/platform component. Escalate.",
+  "skill_area": "Escalation judgement, multi-tenant incident management, DNS.",
+  "provider_mapping": "CoreDNS is a managed component on a managed platform; a cross-tenant DNS failure is a provider incident, the opposite of the customer NetworkPolicy case.",
+  "simulated_vs_real": "REAL.",
+  "talking_point": "Two tenants failing at once meant a shared component. I checked kube-system first, found CoreDNS at 0 replicas, restored it, and ran it as a platform incident with comms to every affected customer."
+}

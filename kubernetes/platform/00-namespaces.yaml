@@ -1,0 +1,37 @@
+# Platform + tenant namespaces. Tenants carry lab.gpu-cloud/tenant so NetworkPolicies
+# and RBAC can select them.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lab-system
+  labels: {lab.gpu-cloud/role: platform}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gpu-sim
+  labels: {lab.gpu-cloud/role: platform}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels: {lab.gpu-cloud/role: platform}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: atlas-ai
+  labels: {lab.gpu-cloud/tenant: atlas-ai}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: meridian-intelligence
+  labels: {lab.gpu-cloud/tenant: meridian-intelligence}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: vector-research
+  labels: {lab.gpu-cloud/tenant: vector-research}

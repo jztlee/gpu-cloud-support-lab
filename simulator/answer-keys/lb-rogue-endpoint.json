@@ -1,0 +1,21 @@
+{
+  "hints": [
+    "Load balancing: which backends is the Service sending traffic to?",
+    "Count the Service's endpoints and compare them with the pods you expect. Check which pods match the selector.",
+    "kubectl get endpointslices -n meridian-intelligence -l kubernetes.io/service-name=inference-api ; kubectl get pods -n meridian-intelligence -l app=inference-api --show-labels -o wide",
+    "A canary deployment's pods carry app=inference-api, so the Service load-balances to them too. They use a different API key and return 401."
+  ],
+  "root_cause": "A canary Deployment (inference-api-canary) was created with pod label app=inference-api, which matches the Service selector. kube-proxy spreads requests across all 3 ready endpoints; the canary pod has a test API key, so about 1/3 of requests get 401.",
+  "remediation": [
+    "Prove it: the EndpointSlice lists 3 addresses; one pod has track=canary.",
+    "Quick mitigation: kubectl scale deploy inference-api-canary -n meridian-intelligence --replicas=0 (or delete it).",
+    "Proper fix: give canaries a distinct label and route deliberately (separate Service, or selector track=stable).",
+    "Confirm 15/15 requests succeed."
+  ],
+  "verification": "EndpointSlice shows only the 2 stable pods; repeated requests all 200.",
+  "ownership": "Customer (deployment labelling).",
+  "skill_area": "Load balancing, Services/EndpointSlices, intermittent-failure troubleshooting.",
+  "provider_mapping": "Customer-owned Services on a managed platform. Intermittent errors often mean a bad backend in the pool, the classic load-balancing triage.",
+  "simulated_vs_real": "REAL: kube-proxy load balancing across endpoints.",
+  "talking_point": "An intermittent 1-in-3 failure pointed to one bad backend. The EndpointSlice showed an extra pod that a canary had added to the pool."
+}

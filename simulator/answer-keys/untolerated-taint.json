@@ -1,0 +1,20 @@
+{
+  "hints": [
+    "Scheduling layer: something about the GPU nodes repels these pods.",
+    "Compare the taints on the H100 nodes with the tolerations in the new pod spec, and diff it against what worked before the chart upgrade.",
+    "kubectl get node gpu-h100-node-01 -o jsonpath='{.spec.taints}'; kubectl get pod <pending> -n atlas-ai -o jsonpath='{.spec.tolerations}'",
+    "Chart 2.4.0 dropped the toleration for the dedicated-pool taint gpu-cloud.lab/reserved-for=atlas-ai:NoSchedule that keeps Atlas's reserved H100 nodes for Atlas."
+  ],
+  "root_cause": "The Helm chart upgrade removed the toleration for taint gpu-cloud.lab/reserved-for=atlas-ai:NoSchedule, which marks the H100 pool as dedicated to Atlas. Pods fail with 'node(s) had untolerated taint {gpu-cloud.lab/reserved-for: atlas-ai}'. The nodes are healthy. Side lesson: the nvidia.com/gpu taint did NOT cause this. EKS enables the ExtendedResourceToleration admission plugin, which automatically adds a toleration for the nvidia.com/gpu taint to any pod that requests nvidia.com/gpu. Check this with kubectl get pod -o yaml.",
+  "remediation": [
+    "Restore the toleration {key: gpu-cloud.lab/reserved-for, operator: Equal, value: atlas-ai, effect: NoSchedule} in the chart/deployment.",
+    "Do NOT remove the taint from the nodes: it keeps the customer's reserved capacity from being consumed by other workloads.",
+    "Recommend a CI check / helm diff on scheduling fields."
+  ],
+  "verification": "Trainer pods Running on H100 nodes; taints unchanged.",
+  "ownership": "Customer configuration (their chart regression).",
+  "skill_area": "Taints & tolerations, change correlation, risk assessment of remediation (removing taints is risky).",
+  "provider_mapping": "Pending-pod guides cover 'had untolerated taint' and warns not to tolerate provider triage/maintenance taints. Here the taint is a normal GPU taint; the customer must tolerate it. On the platform the equivalent dedicated-capacity taint is one the customer sets in the Node Pool's nodeTaints. The platform itself adds is_gpu=true:PreferNoSchedule (soft) and eviction taints node.gpu-cloud.lab/evict and node.gpu-cloud.lab/reserved (NoExecute) that workloads should not tolerate. The provider also advises against NoExecute custom taints on GPU nodes because they block HPC Verification.",
+  "simulated_vs_real": "Scheduling decisions, quotas, events and node objects are real Kubernetes behaviour; the GPU nodes and GPUs are simulated (KWOK), and no container executes on them.",
+  "talking_point": "I correlated the failure with the customer's chart upgrade, proved the nodes were healthy, and chose fixing the toleration over removing a protective node taint."
+}

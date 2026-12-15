@@ -1,0 +1,6 @@
+{
+  "gpu-h100-node-01": {"count": 8, "product": "NVIDIA H100 80GB HBM3", "memory_mib": 81559},
+  "gpu-h100-node-02": {"count": 8, "product": "NVIDIA H100 80GB HBM3", "memory_mib": 81559},
+  "gpu-a100-node-01": {"count": 8, "product": "NVIDIA A100-SXM4-80GB", "memory_mib": 81920},
+  "gpu-a100-node-02": {"count": 8, "product": "NVIDIA A100-SXM4-80GB", "memory_mib": 81920}
+}

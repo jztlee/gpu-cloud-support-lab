@@ -1,0 +1,14 @@
+# Broken on purpose: requests more memory than the node has, so it can never be scheduled.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: big-job
+  namespace: workshop
+spec:
+  containers:
+    - name: job
+      image: busybox:1.36
+      command: ["sleep", "infinity"]
+      resources:
+        requests:
+          memory: 64Gi

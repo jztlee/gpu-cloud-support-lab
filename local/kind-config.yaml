@@ -1,0 +1,15 @@
+# Local, free version of the lab: a 3-node Kubernetes cluster running as Docker containers.
+#   gpu-lab-control-plane  : control plane (like the managed EKS/CKS control plane)
+#   gpu-lab-worker/worker2 : the two "real" Linux workers (shell in: docker exec -it <name> bash)
+# Simulated GPU nodes (KWOK) are added on top, exactly as on AWS.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: gpu-lab
+nodes:
+  - role: control-plane
+  - role: worker
+    labels:
+      lab.gpu-cloud/node-kind: real-cpu-worker
+  - role: worker
+    labels:
+      lab.gpu-cloud/node-kind: real-cpu-worker

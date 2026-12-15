@@ -1,0 +1,21 @@
+{
+  "hints": [
+    "Two layers changed. Fixing one may not be enough. Check both the Service AND the NetworkPolicy.",
+    "Verify each hop: does the Service forward to the right port? Is the client pod allowed by policy?",
+    "kubectl get svc feature-store -n vector-research -o yaml ; kubectl describe networkpolicy feature-store-ingress -n vector-research ; kubectl get pods -n vector-research --show-labels",
+    "(1) targetPort 6380 should be 6379; (2) the NetworkPolicy allows app=etl, but the pipeline pods are app=etl-pipeline."
+  ],
+  "root_cause": "Two independent root causes from one change set: the Service targetPort changed to 6380 (connection refused), and the NetworkPolicy ingress selector changed to app=etl, which matches no pipeline pods (connections time out). Fixing either alone leaves the pipeline broken, which is why the customer's first fix 'didn't work'.",
+  "remediation": [
+    "Fix targetPort to 6379.",
+    "Fix the NetworkPolicy selector to app: etl-pipeline.",
+    "Verify end to end with a manual pipeline run (kubectl create job --from=cronjob/etl-pipeline test -n vector-research).",
+    "Recommend reviewing change sets as a whole and testing connectivity after network changes."
+  ],
+  "verification": "Feature store reachable; pipeline succeeds.",
+  "ownership": "Customer (change set).",
+  "skill_area": "Complex multi-layer troubleshooting, NetworkPolicy, Services.",
+  "provider_mapping": "Senior-level case: changes across layers. Verify every hop instead of stopping at the first finding.",
+  "simulated_vs_real": "REAL.",
+  "talking_point": "The symptom changed from 'refused' to 'timeout' after the first fix. That told me there was a second cause, a NetworkPolicy selector mismatch. I verified each hop end to end."
+}

@@ -1,0 +1,170 @@
+# Simulated GPU platform components (run on REAL worker nodes, manage SIMULATED GPU nodes).
+# Code is shipped as ConfigMaps (gpu-sim-code) created by scripts/deploy-platform.sh.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nvidia-driver-config
+  namespace: gpu-sim
+  labels: {app.kubernetes.io/part-of: gpu-sim}
+  annotations:
+    lab.gpu-cloud/description: "Pinned NVIDIA driver + NVML user-space library for the simulated GPU node pool"
+data:
+  driverVersion: "570.172.08"
+  nvmlLibraryVersion: "570.172.08"
+  cudaVersion: "12.8"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gpu-faults
+  namespace: gpu-sim
+  labels: {app.kubernetes.io/part-of: gpu-sim}
+data:
+  faults.json: "{}"
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: nvidia-device-plugin-sim, namespace: gpu-sim}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: gpu-sim-device-plugin}
+rules:
+  - apiGroups: [""]
+    resources: [nodes]
+    verbs: [get, list]
+  - apiGroups: [""]
+    resources: [nodes/status]
+    verbs: [patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: gpu-sim-device-plugin}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: gpu-sim-device-plugin}
+subjects: [{kind: ServiceAccount, name: nvidia-device-plugin-sim, namespace: gpu-sim}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nvidia-device-plugin-sim
+  namespace: gpu-sim
+  labels: {app: nvidia-device-plugin-sim, app.kubernetes.io/part-of: gpu-sim}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: nvidia-device-plugin-sim}}
+  template:
+    metadata:
+      labels: {app: nvidia-device-plugin-sim}
+    spec:
+      serviceAccountName: nvidia-device-plugin-sim
+      nodeSelector: {lab.gpu-cloud/node-kind: real-cpu-worker}
+      containers:
+        - name: device-plugin
+          image: public.ecr.aws/docker/library/python:3.12-slim
+          command: ["python", "-u", "/opt/gpu-sim/device_plugin_sim.py"]
+          env:
+            - name: NVIDIA_DRIVER_VERSION
+              valueFrom: {configMapKeyRef: {name: nvidia-driver-config, key: driverVersion}}
+            - name: NVIDIA_NVML_LIBRARY_VERSION
+              valueFrom: {configMapKeyRef: {name: nvidia-driver-config, key: nvmlLibraryVersion}}
+          volumeMounts:
+            - {name: code, mountPath: /opt/gpu-sim}
+            - {name: inventory, mountPath: /etc/gpu-sim}
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {cpu: 100m, memory: 64Mi}
+      volumes:
+        - name: code
+          configMap: {name: gpu-sim-code}
+        - name: inventory
+          configMap: {name: gpu-inventory}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: dcgm-exporter-sim, namespace: gpu-sim}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: gpu-sim-dcgm-exporter}
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: gpu-sim-dcgm-exporter}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: gpu-sim-dcgm-exporter}
+subjects: [{kind: ServiceAccount, name: dcgm-exporter-sim, namespace: gpu-sim}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: read-gpu-faults, namespace: gpu-sim}
+rules:
+  - apiGroups: [""]
+    resources: [configmaps]
+    resourceNames: [gpu-faults]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: read-gpu-faults, namespace: gpu-sim}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: read-gpu-faults}
+subjects: [{kind: ServiceAccount, name: dcgm-exporter-sim, namespace: gpu-sim}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dcgm-exporter-sim
+  namespace: gpu-sim
+  labels: {app: dcgm-exporter-sim, app.kubernetes.io/part-of: gpu-sim}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: dcgm-exporter-sim}}
+  template:
+    metadata:
+      labels: {app: dcgm-exporter-sim}
+    spec:
+      serviceAccountName: dcgm-exporter-sim
+      nodeSelector: {lab.gpu-cloud/node-kind: real-cpu-worker}
+      containers:
+        - name: exporter
+          image: public.ecr.aws/docker/library/python:3.12-slim
+          command: ["python", "-u", "/opt/gpu-sim/dcgm_exporter_sim.py"]
+          env:
+            - name: POD_NAMESPACE
+              valueFrom: {fieldRef: {fieldPath: metadata.namespace}}
+          ports: [{name: metrics, containerPort: 9400}]
+          readinessProbe:
+            httpGet: {path: /health, port: metrics}
+          volumeMounts:
+            - {name: code, mountPath: /opt/gpu-sim}
+            - {name: inventory, mountPath: /etc/gpu-sim}
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {cpu: 200m, memory: 96Mi}
+      volumes:
+        - name: code
+          configMap: {name: gpu-sim-code}
+        - name: inventory
+          configMap: {name: gpu-inventory}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dcgm-exporter-sim
+  namespace: gpu-sim
+  labels: {app: dcgm-exporter-sim}
+spec:
+  selector: {app: dcgm-exporter-sim}
+  ports: [{name: metrics, port: 9400, targetPort: metrics}]
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: dcgm-exporter-sim
+  namespace: gpu-sim
+spec:
+  selector: {matchLabels: {app: dcgm-exporter-sim}}
+  endpoints: [{port: metrics, interval: 15s, honorLabels: true}]

@@ -1,0 +1,34 @@
+# Allocates ~150 MiB inside a container limited to 256Mi. The fix: the limit is above what the app uses.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: memory-hog
+  namespace: workshop
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: memory-hog
+  template:
+    metadata:
+      labels:
+        app: memory-hog
+    spec:
+      containers:
+        - name: app
+          image: python:3.12-alpine
+          command: ["python", "-u", "-c"]
+          args:
+            - |
+              import time
+              print("loading model weights: allocating 150 MiB", flush=True)
+              weights = b"x" * (150 * 1024 * 1024)
+              print("loaded, serving", flush=True)
+              while True:
+                  time.sleep(60)
+          resources:
+            requests:
+              memory: 256Mi
+              cpu: 50m
+            limits:
+              memory: 256Mi

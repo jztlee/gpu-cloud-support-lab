@@ -1,0 +1,22 @@
+{
+  "hints": [
+    "Observability pipeline: is the metric missing because the app is down, or because nobody collects it?",
+    "Check the app directly, then check Prometheus's targets and the ServiceMonitor that tells Prometheus what to scrape.",
+    "kubectl port-forward -n monitoring svc/kps-prometheus 9090 (Status \u2192 Targets) ; kubectl get servicemonitor inference-api -n meridian-intelligence -o yaml ; kubectl get svc inference-api -n meridian-intelligence -o yaml",
+    "The ServiceMonitor says port: metrics, but the Service's port is named http, so Prometheus has no target. The app is fine."
+  ],
+  "root_cause": "The ServiceMonitor's endpoint port was changed to 'metrics'; the Service's port is named 'http'. The Prometheus Operator generates no scrape target, so inference_requests_total disappears. Grafana shows No data / zero, and SLO alerts based on rate() fire falsely. The application itself is healthy.",
+  "remediation": [
+    "Prove the app is healthy (wget from the lab probe; kubectl logs).",
+    "Prove the collector side is broken: Prometheus Targets has no inference-api, and the ServiceMonitor port doesn't match the Service port name.",
+    "Fix: set the ServiceMonitor endpoint port back to http (kubectl edit servicemonitor inference-api -n meridian-intelligence).",
+    "Wait about 1-2 min, then confirm up{job=\"inference-api\"} == 1 for both pods and Grafana panels repopulate.",
+    "Prevention: alert on absent(up{job=\"inference-api\"}) separately from traffic alerts."
+  ],
+  "verification": "Prometheus shows 2 healthy targets; Grafana panel has data again.",
+  "ownership": "Shared: the ServiceMonitor lives in the customer's namespace; the dashboards and alerting are the platform's. Communicate clearly that there was no outage.",
+  "skill_area": "Observability/Grafana, Prometheus scraping, 'misleading metrics' judgement.",
+  "provider_mapping": "GPU cloud customers use Grafana for node and GPU metrics; telling a monitoring failure from a service failure prevents false escalations.",
+  "simulated_vs_real": "REAL Prometheus and Grafana.",
+  "talking_point": "Zero traffic on the dashboard but healthy logs: I checked Prometheus targets, found the ServiceMonitor referencing a port name that didn't exist, fixed it, and suggested an absent() alert so missing metrics don't look like zero traffic."
+}

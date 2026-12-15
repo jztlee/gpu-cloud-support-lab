@@ -1,0 +1,21 @@
+{
+  "hints": [
+    "Kubernetes admission/policy in the customer's namespace, not scheduling.",
+    "No pod exists, so look at the controller that creates pods and at namespace-level policies.",
+    "kubectl get events -n vector-research --sort-by=.lastTimestamp ; kubectl describe limitrange -n vector-research",
+    "A LimitRange now sets max memory 96Mi per container; feature-store asks for a 128Mi limit, so pod creation is forbidden."
+  ],
+  "root_cause": "The tenant's governance change added max: memory 96Mi to LimitRange vector-defaults. The feature-store container's limit is 128Mi, so the ReplicaSet's pod create is rejected at admission ('maximum memory usage per Container is 96Mi, but limit is 128Mi'). The Recreate strategy had already removed the old pod, so the feature store is down and pipelines fail.",
+  "remediation": [
+    "Show the customer the FailedCreate event and the LimitRange (kubectl describe limitrange -n vector-research).",
+    "Customer decision: raise the LimitRange max (e.g. 256Mi) or lower feature-store's limit (risk: Redis OOM).",
+    "If the ReplicaSet is in backoff, nudge it: kubectl scale deploy feature-store -n vector-research --replicas=0 then 1.",
+    "Confirm a pipeline run succeeds (kubectl create job --from=cronjob/etl-pipeline test-1 -n vector-research)."
+  ],
+  "verification": "Feature store Running, Service reachable, next pipeline run succeeds.",
+  "ownership": "Customer (tenant policy change).",
+  "skill_area": "Kubernetes resource management, admission vs scheduling, customer communication.",
+  "provider_mapping": "Namespaces and policies are customer-managed on a managed platform; distinguishing 'Pending' (scheduler) from 'never created' (admission) is a core support skill.",
+  "simulated_vs_real": "REAL (kind or EKS).",
+  "talking_point": "No pod at all means admission rejected it. I read the ReplicaSet's FailedCreate event, found a LimitRange max lower than the container's limit, and walked the customer through the trade-off."
+}

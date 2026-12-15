@@ -1,0 +1,19 @@
+# On start, appends a timestamp to /data/notes.txt, then prints the whole file.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: writer-emptydir
+  namespace: workshop
+spec:
+  containers:
+    - name: writer
+      image: busybox:1.36
+      command: ["sh", "-c"]
+      args:
+        - echo "written at $(date -u +%FT%TZ)" >> /data/notes.txt; cat /data/notes.txt; sleep infinity
+      volumeMounts:
+        - name: data
+          mountPath: /data
+  volumes:
+    - name: data
+      emptyDir: {}

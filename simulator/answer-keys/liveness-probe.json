@@ -1,0 +1,20 @@
+{
+  "hints": [
+    "Kubelet health checks: why is the kubelet killing healthy-looking containers?",
+    "Read the pod's events around each restart and compare the probe paths with what the app actually serves.",
+    "kubectl describe pod <pod> -n meridian-intelligence (Events: Liveness probe failed) ; kubectl get deploy inference-api -n meridian-intelligence -o yaml | grep -A4 livenessProbe",
+    "The liveness probe hits /health, which returns 404 (the app serves /healthz), so the kubelet restarts every container after 3 failures."
+  ],
+  "root_cause": "v3.2.4 changed the livenessProbe path to /health. The app returns 404 there, so after failureThreshold (3 \u00d7 10s) the kubelet kills and restarts the container. That repeats forever, dropping in-flight connections. Logs look fine because the app itself is healthy.",
+  "remediation": [
+    "Fix the probe path to /healthz (kubectl edit deploy inference-api -n meridian-intelligence).",
+    "Explain liveness (restart if dead) vs readiness (remove from load balancing if not ready). A bad liveness probe turns a healthy app into a restart loop.",
+    "Recommend probe smoke tests in CI."
+  ],
+  "verification": "New pods with 0 restarts over a few minutes; API answers consistently.",
+  "ownership": "Customer (deployment config).",
+  "skill_area": "Pod lifecycle, probes, events-driven troubleshooting.",
+  "provider_mapping": "Customer workloads on a managed platform; probe misconfiguration is a top 'my pods keep restarting' ticket.",
+  "simulated_vs_real": "REAL.",
+  "talking_point": "Healthy logs plus regular restarts pointed at the kubelet, not the app. Events showed the liveness probe getting 404 on a wrong path."
+}

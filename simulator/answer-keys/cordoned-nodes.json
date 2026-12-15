@@ -1,0 +1,21 @@
+{
+  "hints": [
+    "Node management layer.",
+    "Look at the H100 nodes' scheduling status and the Pending pods' events. Before changing anything, check whether the nodes are actually healthy.",
+    "kubectl get nodes (look for SchedulingDisabled); kubectl describe node gpu-h100-node-01 | grep -i -A3 unschedulable",
+    "Both H100 nodes are still cordoned (spec.unschedulable=true) after the maintenance window; nobody uncordoned them."
+  ],
+  "root_cause": "Maintenance cordoned and drained both H100 nodes; the post-maintenance uncordon step was missed. Pods fail with 'node(s) were unschedulable'.",
+  "remediation": [
+    "Read WHY it is cordoned: kubectl get node <node> -o jsonpath='{.metadata.annotations.node\\.gpu-cloud\\.lab/cordonReason}'. On a managed platform an empty result means a plain kubectl cordon (someone's own action); PendingExitProduction or NeedsTriage means provider automation cordoned it, and you must NOT uncordon (automation reapplies it).",
+    "Verify the nodes are healthy first (Ready, GPU health metrics normal, maintenance actually complete).",
+    "kubectl uncordon gpu-h100-node-01 gpu-h100-node-02",
+    "Confirm workers schedule; apologise and give a timeline; add 'uncordon + verify' to the maintenance runbook."
+  ],
+  "verification": "Trainer pods Running; nodes schedulable.",
+  "ownership": "Platform provider (operational miss in maintenance).",
+  "skill_area": "Node lifecycle (cordon/drain/uncordon), maintenance communication, runbook improvement.",
+  "provider_mapping": "Provider node-cordoning docs: the node.gpu-cloud.lab/cordonReason annotation tells a provider cordon (PendingExitProduction, NeedsTriage, AdminTemporaryFailure) from a plain kubectl cordon, which has no annotation. Spot preemption uses the qos.gpu-cloud.lab/pending-preemption label instead.",
+  "simulated_vs_real": "Scheduling decisions, quotas, events and node objects are real Kubernetes behaviour; the GPU nodes and GPUs are simulated (KWOK), and no container executes on them.",
+  "talking_point": "I checked node health before uncordoning — uncordoning a node that was cordoned for a real fault would push customer jobs onto bad hardware."
+}

@@ -1,0 +1,20 @@
+{
+  "hints": [
+    "Storage: where can this volume be attached?",
+    "Read the Pending pod's scheduling event and look at the PersistentVolume's node affinity / access mode.",
+    "kubectl describe pod <pending> -n vector-research ; kubectl get pvc,pv -n vector-research ; kubectl describe pv <pv-name>",
+    "The PVC is ReadWriteOnce and the volume is bound to one node (EBS: one AZ). Anti-affinity forces replica 2 onto another node, so it can never mount."
+  ],
+  "root_cause": "Both replicas share one ReadWriteOnce PVC. The volume is tied to the node (local-path) or AZ/instance (EBS) where replica 1 runs. The required podAntiAffinity forces replica 2 onto a different node, so it fails with 'volume node affinity conflict' (EBS: Multi-Attach error). Also, two Redis instances must never share one data directory.",
+  "remediation": [
+    "Explain: RWO storage can't be shared across nodes; one Redis data dir can't be shared by two processes.",
+    "Immediate: kubectl scale deploy feature-store -n vector-research --replicas=1.",
+    "Proper HA: a StatefulSet with volumeClaimTemplates (one PVC per replica) plus Redis replication, or a managed/RWX design."
+  ],
+  "verification": "Feature store fully available; pipeline succeeds.",
+  "ownership": "Customer (storage architecture).",
+  "skill_area": "Storage volumes, access modes, scheduling plus storage interaction.",
+  "provider_mapping": "Same class of issue as EBS AZ affinity or block volumes being node-attached; support explains access modes and StatefulSet patterns.",
+  "simulated_vs_real": "REAL (local-path on kind; EBS on AWS).",
+  "talking_point": "The second replica couldn't mount an RWO volume already attached to another node. I explained access modes and recommended a StatefulSet with per-replica volumes."
+}

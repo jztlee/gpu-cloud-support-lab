@@ -1,0 +1,20 @@
+{
+  "hints": [
+    "Container resources: what memory limit do the new pods actually have?",
+    "Compare the new pod's resources with the old revision's, and check which namespace policies inject defaults.",
+    "kubectl describe pod <new-pod> -n meridian-intelligence (Limits, Last State) ; kubectl describe limitrange -n meridian-intelligence",
+    "With resources removed, the namespace LimitRange default (64Mi) applies; the app needs ~100Mi, so it is OOMKilled."
+  ],
+  "root_cause": "v3.4.0 removed the container's resources block. The namespace LimitRange tenant-defaults injects a default limit of 64Mi memory. The app allocates a 64MB cache plus Python overhead, so the kernel OOM-kills it (exit 137). The old pod still serves, so it's half capacity.",
+  "remediation": [
+    "Point out: platform defaults are a safety net, not sizing. Set explicit requests/limits (e.g. requests 128Mi, limits 192Mi) in the deployment.",
+    "Alternative: raise the namespace default, which affects every workload without explicit resources (riskier).",
+    "kubectl edit deploy inference-api -n meridian-intelligence (add resources) and watch the rollout finish."
+  ],
+  "verification": "Rollout complete, no restarts, API answers.",
+  "ownership": "Customer (workload sizing).",
+  "skill_area": "Resource requests/limits, LimitRange defaults, OOM troubleshooting.",
+  "provider_mapping": "Answers 'which resource sets max container memory' (LimitRange), and shows the default side of LimitRange.",
+  "simulated_vs_real": "REAL.",
+  "talking_point": "The pod's Limits showed 64Mi that nobody set. It came from the namespace LimitRange default, so I advised explicit sizing rather than relying on defaults."
+}

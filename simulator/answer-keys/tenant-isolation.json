@@ -1,0 +1,22 @@
+{
+  "hints": [
+    "Identity and access: who is ALLOWED to do this, and which binding grants it?",
+    "Test the access as that identity, then list the bindings in the victim namespace.",
+    "kubectl auth can-i get secrets -n vector-research --as=dev@atlas --as-group=atlas-ai:engineers ; kubectl get rolebindings -n vector-research -o wide",
+    "A RoleBinding 'joint-project-access' grants group atlas-ai:engineers the 'edit' ClusterRole inside vector-research."
+  ],
+  "root_cause": "A RoleBinding named joint-project-access (created for an ops ticket about a joint benchmark) binds group atlas-ai:engineers to ClusterRole edit in namespace vector-research. That gives another tenant read/write access, including Secrets.",
+  "remediation": [
+    "Treat it as a SECURITY incident: preserve evidence (kubectl get rolebinding joint-project-access -n vector-research -o yaml > evidence.yaml).",
+    "Contain: kubectl delete rolebinding joint-project-access -n vector-research.",
+    "Verify with kubectl auth can-i (atlas group = no, vector group = yes).",
+    "Assess impact: which Secrets were read (audit logs), and recommend the customer rotate them.",
+    "Prevent: cross-tenant access only via documented, approved, time-boxed grants; policy (e.g. Kyverno) blocking cross-tenant subjects."
+  ],
+  "verification": "auth can-i returns no for the Atlas group and yes for Vector's own group.",
+  "ownership": "Platform/operator error (a binding created through an ops ticket). Security escalation and customer notification required.",
+  "skill_area": "RBAC, multi-tenant isolation, security incident handling (ties to IAM background).",
+  "provider_mapping": "Namespaces/RBAC are customer-managed within provider limits; isolation failures are top-severity incidents.",
+  "simulated_vs_real": "REAL RBAC.",
+  "talking_point": "I reproduced the access with kubectl auth can-i --as, found an over-broad RoleBinding from an ops ticket, contained it, kept evidence, and recommended secret rotation and a policy guardrail. It's straight IAM incident response applied to Kubernetes."
+}

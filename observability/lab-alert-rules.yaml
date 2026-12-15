@@ -1,0 +1,47 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: gpu-lab-rules
+  namespace: monitoring
+spec:
+  groups:
+    - name: gpu-lab.simulated-gpu
+      rules:
+        - alert: SimulatedGPUXidError
+          expr: max by (Hostname, gpu, modelName) (DCGM_FI_DEV_XID_ERRORS{simulated="true"}) > 0
+          for: 1m
+          labels: {severity: critical, simulated: "true"}
+          annotations:
+            summary: "XID {{ $value }} on {{ $labels.Hostname }} GPU {{ $labels.gpu }} (SIMULATED)"
+        - alert: SimulatedGPUUnhealthy
+          expr: min by (Hostname, gpu) (lab_gpu_health{simulated="true"}) == 0
+          for: 1m
+          labels: {severity: critical, simulated: "true"}
+          annotations:
+            summary: "GPU {{ $labels.gpu }} on {{ $labels.Hostname }} reports unhealthy (SIMULATED)"
+        - alert: SimulatedGPUAllocatedButIdle
+          expr: (lab_gpu_allocated{simulated="true"} == 1) and on (Hostname, gpu) (DCGM_FI_DEV_GPU_UTIL{simulated="true"} < 5)
+          for: 2m
+          labels: {severity: warning, simulated: "true"}
+          annotations:
+            summary: "GPU {{ $labels.gpu }} on {{ $labels.Hostname }} allocated to {{ $labels.namespace }}/{{ $labels.pod }} but idle (SIMULATED)"
+    - name: gpu-lab.workloads
+      rules:
+        - alert: GPUPodsPending
+          expr: sum by (namespace) (kube_pod_status_phase{phase="Pending"} * on (namespace, pod) group_left() (kube_pod_container_resource_requests{resource="nvidia_com_gpu"} > 0)) > 0
+          for: 2m
+          labels: {severity: warning}
+          annotations:
+            summary: "GPU pods Pending in {{ $labels.namespace }}"
+        - alert: InferenceAPIErrorRate
+          expr: sum(rate(inference_requests_total{code!="200"}[2m])) / clamp_min(sum(rate(inference_requests_total[2m])), 0.001) > 0.05
+          for: 2m
+          labels: {severity: warning}
+          annotations:
+            summary: "Meridian inference API non-200 ratio above 5%"
+        - alert: LabNodeNotReady
+          expr: kube_node_status_condition{condition="Ready",status="true",node!~"gpu-.*"} == 0
+          for: 1m
+          labels: {severity: critical}
+          annotations:
+            summary: "Real worker {{ $labels.node }} is NotReady"

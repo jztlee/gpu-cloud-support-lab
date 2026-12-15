@@ -1,0 +1,21 @@
+{
+  "hints": [
+    "Node lifecycle: why would a node that's waiting for maintenance never start it?",
+    "Read the node's labels and annotations, then list what is still running on it and how each pod is labelled.",
+    "kubectl describe node gpu-h100-node-02 ; kubectl get pods -A -o wide --field-selector spec.nodeName=gpu-h100-node-02 --show-labels",
+    "A pending transition waits for NON-interruptible pods. A leftover debug notebook without qos.gpu-cloud.lab/interruptable=true is holding the node."
+  ],
+  "root_cause": "The node was cordoned for a PENDING reboot (cordonReason PendingExitProduction, pending-state production-reboot). Pending transitions wait until non-interruptible customer pods finish. Atlas's training workers are labelled interruptable, but a forgotten debug-notebook pod (no interruptable label) still runs on the node, so the maintenance never starts. On real the platform a pod in CrashLoopBackOff causes the same stall, because its phase is still Running.",
+  "remediation": [
+    "Show the customer the evidence: pending-state label + cordonReason annotation + the blocking pod.",
+    "Customer decides: delete the leftover pod (kubectl delete pod debug-notebook-7f9c -n atlas-ai) or label it interruptible.",
+    "Recommend labelling all restartable workloads (qos.gpu-cloud.lab/interruptable, graceful-interruptible or explicit-eviction with PDBs) so maintenance never stalls.",
+    "Don't force-evict customer work yourself without agreement."
+  ],
+  "verification": "No non-interruptible customer pods remain on the node; on a real platform the reboot then proceeds and the node returns to production.",
+  "ownership": "Shared: the provider triggered the maintenance; the customer's pod labelling (or leftover pod) blocks it. Proactive customer communication.",
+  "skill_area": "Node management, provider node lifecycle, customer communication.",
+  "provider_mapping": "Provider lifecycle-controller pending transitions (XID 63/160) and the interruptible pod labels; the crash-looping pod trap.",
+  "simulated_vs_real": "Lifecycle labels, annotations and the GPU node are SIMULATED (no real controller reboots it); cordon, pods and labels are real Kubernetes objects.",
+  "talking_point": "A node stuck in a pending reboot for two days: I read its lifecycle labels and annotations, found a non-interruptible leftover pod holding the transition, and worked with the customer to remove it and to label restartable workloads."
+}

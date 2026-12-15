@@ -1,0 +1,4 @@
+# kind on Docker Desktop: node-exporter can't use rslave mount propagation on the host root.
+prometheus-node-exporter:
+  hostRootFsMount:
+    enabled: false

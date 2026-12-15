@@ -1,0 +1,20 @@
+# Each customer's engineers authenticate as group <tenant>:engineers and get the
+# built-in "edit" ClusterRole only inside their own namespace (multi-tenant isolation).
+# Try:  kubectl auth can-i list pods -n vector-research --as=dev@atlas --as-group=atlas-ai:engineers
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: tenant-engineers, namespace: atlas-ai}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: edit}
+subjects: [{apiGroup: rbac.authorization.k8s.io, kind: Group, name: "atlas-ai:engineers"}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: tenant-engineers, namespace: meridian-intelligence}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: edit}
+subjects: [{apiGroup: rbac.authorization.k8s.io, kind: Group, name: "meridian-intelligence:engineers"}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: tenant-engineers, namespace: vector-research}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: edit}
+subjects: [{apiGroup: rbac.authorization.k8s.io, kind: Group, name: "vector-research:engineers"}]

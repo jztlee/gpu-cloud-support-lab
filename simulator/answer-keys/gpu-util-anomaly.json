@@ -1,0 +1,20 @@
+{
+  "hints": [
+    "GPU observability: allocation (Kubernetes) is fine. What does UTILISATION say?",
+    "Find which pod the idle GPUs belong to in Grafana or the metrics, then look at that pod.",
+    "Grafana 'Per-GPU utilisation (SIMULATED)' or: kubectl get --raw /api/v1/namespaces/gpu-sim/services/dcgm-exporter-sim:9400/proxy/metrics | grep DCGM_FI_DEV_GPU_UTIL | grep -v ' 0.00$'",
+    "All 4 GPUs of one training worker sit at ~2% while the other worker runs at ~90%. That worker is hung (customer-side); restart it."
+  ],
+  "root_cause": "One training worker's 4 GPUs are allocated but nearly idle (~2% util) while its peer runs normally. That pattern means a hung process (e.g. stuck data loader or a NCCL hang) in the customer's workload, not a hardware fault (no XID, health OK).",
+  "remediation": [
+    "Proactively contact the customer with evidence (pod, GPUs, utilisation graph, no XID errors).",
+    "With their OK, restart the stuck worker: kubectl delete pod <pod> -n atlas-ai. Warn them it resumes from the last checkpoint.",
+    "Confirm utilisation recovers and recommend watchdogs/timeouts (NCCL_TIMEOUT, dataloader timeouts)."
+  ],
+  "verification": "The hung pod is replaced; all workers running; GPU utilisation normal.",
+  "ownership": "Customer workload (hung process). Proactive outreach by provider support.",
+  "skill_area": "Observability/Grafana, GPU utilisation vs allocation, proactive customer communication.",
+  "provider_mapping": "GPU clouds usually expose GPU utilisation in Grafana; spotting idle allocated GPUs saves customers money and is high-value proactive support.",
+  "simulated_vs_real": "Utilisation metrics are SIMULATED; pods and restart are real Kubernetes.",
+  "talking_point": "An alert showed allocated GPUs idling with no hardware errors. I identified the hung worker, reached out to the customer proactively, and restarted it with their agreement."
+}
