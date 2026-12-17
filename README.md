@@ -107,7 +107,7 @@ allowed IP.
 
 ─── CLUSTER · Housekeeping ───────────────────────────────────────────────────
    p   Pause the cluster                    local only; saves CPU
-   r   Reset the workshop                   clears exercises, keeps cluster
+   r   Restart the lab                      quick, clear scores, or full reset
    d   Delete the workshop cluster          on AWS this stops the charges
    q   Quit
 ──────────────────────────────────────────────────────────────────────────────
@@ -123,7 +123,7 @@ allowed IP.
 | `l` | Linux admin drills in a small Docker container. No cluster needed. |
 | `s` | Your Part 2 results by category, and which categories you haven't tried. |
 | `p` | Local: stops the workshop cluster's container. It uses no CPU while paused, and your work is kept. Not available on AWS: an EKS control plane bills while it exists. |
-| `r` | Deletes everything the Part 1 exercises created, but keeps the cluster. Use it to start fresh. |
+| `r` | Restart the lab. **1 Quick:** cleans the Part 1 exercises and closes any open Part 2 ticket; scores and clusters stay. **2:** quick reset and clears Part 2 scores, tickets and reports (a backup is kept in `.lab-state/backup-*`). **3 Full:** deletes the local `workshop` and `gpu-lab` clusters and clears scores; the next pick rebuilds them. 2 and 3 ask you to type `yes`. Same as `./start.sh reset`. |
 | `d` | Deletes the Part 1 cluster. Your other clusters are not touched. On AWS it runs `workshop/aws/down.sh`. |
 | `q` | Quits. Clusters keep running until you pause or delete them. On AWS it reminds you it's still billing. |
 
@@ -168,6 +168,7 @@ Investigate in a second terminal with context `kind-gpu-lab` (local) or `gpu-lab
 ```bash
 ./start.sh local all    # Part 1 exercises 1-4 locally, no menu
 ./start.sh aws 4        # one Part 1 exercise or ticket (1 to 6) on AWS
+./start.sh reset        # restart the lab: quick, clear scores, or full reset
 ./lab next --guided     # Part 2 directly, once its cluster is up (./lab --help for all commands)
 ```
 

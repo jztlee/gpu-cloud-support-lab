@@ -326,12 +326,6 @@ ex6() {
     "It requests 64Gi and the node has far less (about 8Gi on kind, 4Gi on an AWS t3.medium). Requests can't change on a running pod: delete it, lower requests.memory (e.g. 64Mi), re-apply."
 }
 
-reset_ns() {
-  title "Reset"
-  step "Delete everything the workshop created (the cluster stays)." \
-       "kubectl delete namespace $NS --wait=true; kubectl apply -f 00-namespace.yaml" || return
-}
-
 pause_cluster() {
   if [ "$TARGET" = aws ]; then
     warn "An EKS cluster can't be paused for free: the control plane bills while it exists. Use d to delete it."
@@ -498,7 +492,7 @@ menu() {
     opt s "Your score by category"
     section "CLUSTER" "Housekeeping"
     opt p "Pause the cluster" "local only; saves CPU"
-    opt r "Reset the workshop" "clears exercises, keeps cluster"
+    opt r "Restart the lab" "quick, clear scores, or full reset"
     opt d "Delete the workshop cluster" "on AWS this stops the charges"
     opt q "Quit"
     echo "${DIM}$(line)${N}"
@@ -506,7 +500,7 @@ menu() {
     case $c in
       g|G) incident_next guided ;; n|N) incident_next pick ;; l|L) linux_drills ;; s|S) "$LAB" score ;;
       a|A) ensure_workshop && run_all ;; [1-6]) ensure_workshop && "ex$c" ;;
-      p|P) pause_cluster ;; r|R) ensure_workshop && reset_ns ;; d|D) delete_cluster ;;
+      p|P) pause_cluster ;; r|R) restart_lab ;; d|D) delete_cluster ;;
       q|Q) if [ "$TARGET" = aws ]; then
              command kubectl config get-contexts k8s-workshop-aws >/dev/null 2>&1 && warn "The Part 1 AWS cluster is still billing. Delete it with: workshop/aws/down.sh"
              [ "$(cat "$ROOT/.lab-state/target" 2>/dev/null)" = aws ] && command kubectl config get-contexts gpu-lab >/dev/null 2>&1 && warn "The Part 2 AWS cluster is still billing. Delete it with: scripts/down.sh"
@@ -514,6 +508,73 @@ menu() {
       *) warn "Pick one of the letters or numbers above." ;;
     esac
   done
+}
+
+# ---------- Restart the lab ----------
+# 1 quick: clean Part 1 exercises and close any open Part 2 ticket. Scores and clusters stay.
+# 2 scores: also clear Part 2 scores, tickets and reports (a backup copy is kept).
+# 3 full: also delete the local clusters; the next pick rebuilds them.
+running() { [ "$(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null)" = true ]; }
+
+backup_scores() {
+  local dir="$ROOT/.lab-state/backup-$(date +%Y%m%d-%H%M%S)"
+  mkdir -p "$dir"
+  [ -f "$ROOT/.lab-state/progress.json" ] && mv "$ROOT/.lab-state/progress.json" "$dir/"
+  local f; for f in "$ROOT"/tickets/INC-*.md "$ROOT"/incident-reports/INC-*.md; do
+    [ -e "$f" ] && { mkdir -p "$dir/$(basename "$(dirname "$f")")"; mv "$f" "$dir/$(basename "$(dirname "$f")")/"; }
+  done
+  ok "Scores, tickets and reports cleared. Backup: ${dir#$ROOT/}"
+}
+
+quick_reset() {
+  if [ "$TARGET" = aws ]; then
+    command kubectl --context k8s-workshop-aws get ns >/dev/null 2>&1 && CTX=k8s-workshop-aws && reset_part1
+  elif running "$CLUSTER-control-plane"; then
+    CTX=kind-$CLUSTER; reset_part1
+  else
+    say "Part 1: workshop cluster isn't running, nothing to clean."
+  fi
+  local lab_ctx; [ "$(cat "$ROOT/.lab-state/target" 2>/dev/null)" = aws ] && lab_ctx=gpu-lab || lab_ctx=$LAB_CTX_LOCAL
+  if command kubectl --context "$lab_ctx" get nodes >/dev/null 2>&1; then
+    say "Part 2: closing any open ticket and restoring the healthy baseline..."
+    "$LAB" reset
+  else
+    say "Part 2: incident lab cluster isn't running, so no ticket to close."
+  fi
+}
+
+reset_part1() {
+  say "Part 1: deleting the workshop namespace and creating it again..."
+  kubectl delete namespace "$NS" --wait=true --ignore-not-found >/dev/null && kubectl apply -f 00-namespace.yaml >/dev/null && ok "Part 1 is clean."
+}
+
+confirm_yes() { local a; read -r -p "  Type 'yes' to continue: " a; [ "$a" = yes ] || { say "Cancelled. Nothing changed."; return 1; }; }
+
+restart_lab() {
+  section "RESTART" "How much do you want to reset?"
+  opt 1 "Quick reset" "clean exercises, close open ticket"
+  opt 2 "Quick reset + clear Part 2 scores" "backup copy is kept"
+  opt 3 "Full reset" "delete local clusters and scores"
+  opt m "Back to the menu"
+  echo "${DIM}$(line)${N}"
+  local c; read -r -p "  Choose: " c
+  case $c in
+    1) quick_reset ;;
+    2) warn "This clears your Part 2 scores, tickets and reports (moved to a backup folder in .lab-state/)."
+       confirm_yes || return 0
+       quick_reset; backup_scores ;;
+    3) if [ "$TARGET" = aws ]; then
+         warn "On AWS, a full reset means deleting the clusters: workshop/aws/down.sh (Part 1) and scripts/down.sh (Part 2)."
+         return 0
+       fi
+       warn "This deletes the local kind clusters '$CLUSTER' and 'gpu-lab' and clears your Part 2 scores (backup kept)."
+       say "Your other clusters are not touched. The next pick rebuilds what it needs (Part 2 takes about 10 minutes)."
+       confirm_yes || return 0
+       kind get clusters 2>/dev/null | grep -qx "$CLUSTER" && kind delete cluster --name "$CLUSTER"
+       kind get clusters 2>/dev/null | grep -qx gpu-lab && "$ROOT/scripts/local-down.sh"
+       WS_READY=; backup_scores; ok "Full reset done." ;;
+    *) return 0 ;;
+  esac
 }
 
 # ---------- Intro: pixel blocks drop in and stack into "GPU LAB" ----------
@@ -565,6 +626,7 @@ preflight
 case ${1:-} in
   all) ensure_workshop && run_all ;;
   [1-6]) ensure_workshop && "ex$1" ;;
+  reset) restart_lab ;;
   "") menu ;;
-  *) echo "Usage: $0 [local|aws] [all|1-6]"; exit 1 ;;
+  *) echo "Usage: $0 [local|aws] [all|1-6|reset]"; exit 1 ;;
 esac
